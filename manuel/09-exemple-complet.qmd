@@ -1,0 +1,1650 @@
+# Exemple complet : comprendre la réussite universitaire
+
+Une méthode statistique devient véritablement utile lorsqu'elle permet de répondre à une question qui ne pourrait pas être traitée correctement par une simple comparaison ou une corrélation isolée. La régression multiple prend tout son sens lorsque plusieurs caractéristiques sont simultanément reliées au phénomène étudié et que l'on veut distinguer ce qu'elles apportent individuellement et collectivement.
+
+Dans ce chapitre, nous allons étudier une question familière aux étudiants :
+
+> **Pourquoi certains étudiants réussissent-ils mieux que d'autres à l'université?**
+
+La question paraît simple. Elle ne l'est pas.
+
+La réussite universitaire peut être reliée aux acquis antérieurs, au temps consacré aux études, à l'assiduité, à la motivation, aux habitudes de travail et à de nombreuses autres caractéristiques. Ces variables ne sont pas indépendantes les unes des autres. Un étudiant motivé peut étudier davantage; un étudiant assidu peut aussi consacrer plus de temps à ses travaux; les acquis antérieurs peuvent faciliter l'apprentissage et influencer indirectement certaines habitudes universitaires.
+
+Examiner séparément chacune de ces variables ne permet donc pas de comprendre correctement leur contribution.
+
+C'est précisément le type de problème pour lequel la régression multiple est conçue.
+
+L'exemple sera construit avec les **données simulées de multreg**. Cette approche possède un avantage pédagogique exceptionnel : nous pourrons raisonner comme dans une véritable étude tout en connaissant la structure qui a réellement généré les données. Nous pourrons ainsi comparer ce que l'analyse permet d'estimer à ce qui est effectivement vrai dans la population simulée.
+
+::: {.callout-note title="Une étude réaliste, mais des données simulées"}
+Le contexte de réussite universitaire sert ici à donner une signification concrète aux variables et aux questions de recherche. Les données demeurent simulées. Nous connaissons donc les paramètres générateurs et pouvons distinguer clairement **vérité de population**, **résultats d'échantillon** et **interprétation statistique**.
+:::
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous devriez être en mesure de :
+
+- mener une analyse de régression multiple complète, de la question de recherche jusqu'à la rédaction des résultats;
+- articuler ensemble les mesures de contribution, les diagnostics de colinéarité, de postulats et d'influence dans une conclusion cohérente;
+- comparer des estimations d'échantillon aux paramètres vrais d'un générateur pour bien distinguer estimation et vérité de population;
+- reconnaître les formulations qui dépassent ce qu'une analyse observationnelle permet réellement d'affirmer;
+- rédiger des conclusions statistiques proportionnées à la question posée (associative, explicative, prédictive ou causale).
+:::
+
+### La question de recherche
+
+Imaginons une équipe pédagogique qui cherche à mieux comprendre les facteurs associés à la note finale obtenue dans un cours universitaire.
+
+Elle dispose de cinq indicateurs :
+
+- la préparation académique antérieure;
+- la motivation;
+- le temps consacré à l'étude;
+- l'assiduité;
+- l'autorégulation des apprentissages.
+
+La variable dépendante est la **performance finale**.
+
+La question générale pourrait être formulée ainsi :
+
+> Dans quelle mesure ces cinq caractéristiques permettent-elles d'expliquer les différences de performance finale entre les étudiants, et lesquelles conservent une contribution propre lorsque les autres sont prises en compte?
+
+Cette formulation contient déjà les deux niveaux essentiels de la régression multiple.
+
+Le premier est **global** :
+
+> L'ensemble des prédicteurs explique-t-il une part substantielle des différences de performance?
+
+Le second est **conditionnel** :
+
+> Quelle relation chaque prédicteur conserve-t-il avec la performance lorsque les autres variables du modèle sont maintenues constantes?
+
+### Pourquoi cinq corrélations ne suffisent pas
+
+Une première stratégie pourrait consister à calculer cinq corrélations :
+
+$$
+r_{X_1Y},\quad
+r_{X_2Y},\quad
+r_{X_3Y},\quad
+r_{X_4Y},\quad
+r_{X_5Y}.
+$$
+
+Ces coefficients seraient utiles pour décrire les relations brutes.
+
+Mais ils ne répondraient pas à la question de recherche.
+
+Supposons que motivation et temps d'étude soient positivement corrélés. Une corrélation entre motivation et performance pourrait alors refléter à la fois une relation propre à la motivation et une partie de l'information qu'elle partage avec le temps d'étude.
+
+De même, assiduité et autorégulation peuvent partager certaines caractéristiques des habitudes de travail.
+
+La question n'est donc pas seulement :
+
+> Quelle variable est reliée à la réussite?
+
+Elle devient :
+
+> Que nous apprend chaque variable **au-delà de ce que nous savons déjà grâce aux autres**?
+
+C'est le passage de l'association marginale à l'association conditionnelle.
+
+::: {.callout-important title="Idée centrale"}
+Une régression multiple ne consiste pas seulement à ajouter des prédicteurs à une équation. Elle transforme la question posée : au lieu de demander « X est-il relié à Y? » pour chaque variable prise isolément, elle demande « quelle information chaque prédicteur apporte-t-il sur Y une fois que les autres sources d'information pertinentes sont prises en compte? ». C'est cette bascule, de l'association marginale à l'association conditionnelle, qui fait de la régression multiple un véritable outil de raisonnement sur un système de relations.
+:::
+
+### Donner un sens aux variables de multreg
+
+Le générateur de **multreg** nomme les prédicteurs
+
+$$
+X_1,\ldots,X_5.
+$$
+
+Pour cet exercice, nous leur donnerons l'interprétation suivante :
+
+| Variable dans multreg | Interprétation pédagogique |
+|---|---|
+| $X_1$ | préparation académique antérieure |
+| $X_2$ | motivation |
+| $X_3$ | temps d'étude |
+| $X_4$ | assiduité |
+| $X_5$ | autorégulation |
+| $Y$ | performance finale |
+
+Ces noms servent à interpréter l'exemple. Il n'est pas nécessaire de modifier l'application : dans les sorties de **multreg**, les variables demeureront $X_1,\ldots,X_5$.
+
+Cette correspondance doit simplement rester présente pendant toute l'analyse.
+
+### Construire un scénario de population
+
+Nous voulons un scénario suffisamment riche pour montrer l'intérêt de la régression multiple, sans fabriquer artificiellement un cas extrême.
+
+Choisissons un échantillon relativement important afin que la variabilité d'échantillonnage ne masque pas complètement la structure :
+
+$$
+n=500.
+$$
+
+Utilisons cinq prédicteurs :
+
+$$
+p=5.
+$$
+
+Nous voulons également que les caractéristiques étudiantes soient modérément reliées entre elles. Une amplitude intermédiaire des relations entre variables indépendantes est donc appropriée.
+
+Enfin, attribuons des effets directs différents sur la performance.
+
+Par exemple, on peut viser une structure pédagogique du type :
+
+$$
+\beta_1=0.45,
+$$
+
+$$
+\beta_2=0.20,
+$$
+
+$$
+\beta_3=0.35,
+$$
+
+$$
+\beta_4=0.25,
+$$
+
+$$
+\beta_5=0.30.
+$$
+
+Ces valeurs ne représentent pas des résultats empiriques sur la réussite universitaire. Elles définissent simplement la **population simulée** que nous voulons étudier.
+
+### Ce que signifient ces paramètres
+
+Dans le générateur, $\beta_1=0.45$ signifie que la préparation académique possède un effet direct positif sur $Y$ dans la structure de population simulée.
+
+De même,
+
+$$
+\beta_3=0.35
+$$
+
+signifie que le temps d'étude possède un effet direct positif sur la performance lorsque les autres prédicteurs du générateur sont pris en compte.
+
+Ces coefficients sont des **paramètres vrais du mécanisme de simulation**.
+
+Ils ne sont pas les coefficients que nous observerons nécessairement dans l'échantillon.
+
+Après génération, la régression produira plutôt
+
+$$
+b_1,\ldots,b_5.
+$$
+
+La différence entre $\beta_j$ et $b_j$ constitue la variabilité d'échantillonnage.
+
+### Le rôle du bruit
+
+Choisissons un niveau de bruit modéré.
+
+Nous voulons que les prédicteurs expliquent réellement une partie de la performance, mais pas toute.
+
+Cette décision est importante pour le réalisme de l'exemple. Une note universitaire ne dépend évidemment pas uniquement de cinq variables mesurées. De nombreux déterminants restent absents du modèle, et une part de variabilité individuelle demeure imprévisible.
+
+Le terme
+
+$$
+\varepsilon
+$$
+
+représente cette variation non expliquée.
+
+Un bon modèle de régression n'est pas un modèle qui explique 100 % des différences entre individus. Il est un modèle qui quantifie correctement l'information que les variables étudiées permettent réellement d'apporter.
+
+### Générer les données
+
+Dans l'onglet **Données** de **multreg** :
+
+1. choisissez les données simulées;
+2. fixez la taille d'échantillon à environ 500;
+3. utilisez cinq prédicteurs;
+4. attribuez les effets directs proposés ou des valeurs voisines;
+5. choisissez une amplitude modérée des relations entre variables indépendantes;
+6. conservez un bruit suffisamment important pour éviter un scénario artificiellement déterministe;
+7. générez l'échantillon.
+
+Les valeurs exactes obtenues différeront d'une simulation à l'autre.
+
+C'est voulu.
+
+Ce chapitre ne cherche pas à faire reproduire une série de nombres précis. Il cherche à faire reproduire un **raisonnement statistique**.
+
+::: {.callout-tip title="Ne cherchez pas les mêmes décimales"}
+Une nouvelle simulation produit un nouvel échantillon. Les coefficients, valeurs de $p$, $R^2$ et diagnostics varieront donc légèrement. Ce qui doit être reproduit est la démarche d'interprétation, non une sortie numérique figée.
+:::
+
+![Panneau **Données** configuré pour le scénario à cinq prédicteurs de ce chapitre : taille d'échantillon, effets directs proposés et amplitude modérée des relations entre variables indépendantes.](images/multreg-chap09-donnees.png){#fig-donnees-ch9 width="70%"}
+
+La @fig-donnees-ch9 montre un exemple de réglages compatibles avec les recommandations ci-dessus; vos propres valeurs peuvent différer légèrement.
+
+### Première étape : comprendre les données avant de modéliser
+
+Avant d'ajuster une régression, examinons les données.
+
+Cette étape peut sembler banale. Elle est pourtant essentielle.
+
+Une analyse statistique commence par la compréhension de ce qui a été observé, non par le bouton qui ajuste le modèle.
+
+Dans **Données**, examinons successivement :
+
+- les observations;
+- les statistiques descriptives;
+- les relations entre variables;
+- la structure génératrice.
+
+### Les statistiques descriptives
+
+Les statistiques descriptives permettent d'examiner les centres et les dispersions.
+
+Dans les données simulées de **multreg**, les prédicteurs ne sont pas standardisés après leur génération. Leurs variances peuvent donc différer.
+
+Cette propriété aura une conséquence importante plus tard : les coefficients bruts
+
+$$
+b_j
+$$
+
+ne pourront pas être comparés naïvement pour déterminer quel prédicteur est « le plus important ».
+
+Une différence entre deux coefficients bruts peut refléter à la fois la relation avec $Y$ et l'échelle de variation des prédicteurs.
+
+### Examiner les relations entre variables
+
+La matrice des relations permet ensuite d'observer les associations brutes.
+
+Dans notre contexte, nous pourrions constater par exemple que :
+
+- la préparation académique est positivement reliée à la performance;
+- les étudiants plus motivés tendent aussi à étudier davantage;
+- l'assiduité et l'autorégulation sont positivement associées;
+- plusieurs prédicteurs présentent des corrélations positives avec $Y$.
+
+Ces résultats sont intéressants, mais ils demeurent descriptifs.
+
+Une forte corrélation entre motivation et performance ne signifie pas encore que la motivation possède la plus forte contribution conditionnelle.
+
+### La première question étudiante
+
+À ce stade, un étudiant pourrait naturellement demander :
+
+> Si je vois déjà que toutes ces variables sont corrélées avec la note finale, pourquoi ai-je besoin d'une régression multiple?
+
+La réponse constitue presque toute la raison d'être de la méthode :
+
+> Parce que ces variables sont également corrélées **entre elles**.
+
+La régression multiple permet de déterminer comment la relation avec $Y$ se réorganise lorsque l'information commune entre prédicteurs est prise en compte.
+
+### Examiner la structure génératrice
+
+Passons maintenant à **Données > Statistiques descriptives > Structure**.
+
+Le diagramme représente la structure vraie utilisée pour générer les prédicteurs.
+
+Cette information est disponible uniquement parce que les données sont simulées.
+
+Supposons, à titre d'illustration, que la simulation produise des relations correspondant conceptuellement à une structure comme :
+
+$$
+X_1\longrightarrow X_2,
+$$
+
+$$
+X_1\longrightarrow X_3,
+$$
+
+$$
+X_2\longrightarrow X_3,
+$$
+
+$$
+X_2\longrightarrow X_4,
+$$
+
+$$
+X_3\longrightarrow X_5.
+$$
+
+La structure exacte dépendra de la simulation obtenue.
+
+Dans notre contexte, on pourrait lire ces liens comme des dépendances génératrices entre préparation, motivation, étude, assiduité et autorégulation.
+
+Mais il faut rester prudent : ces interprétations contextuelles sont ajoutées pour rendre l'exercice parlant. Le générateur produit une structure mathématique; il ne constitue pas une théorie empirique de la réussite universitaire.
+
+### Une information impossible à obtenir normalement
+
+Dans une véritable étude observationnelle, nous pourrions observer les corrélations entre préparation, motivation et temps d'étude.
+
+Nous ne pourrions pas simplement regarder les données et affirmer :
+
+$$
+X_1\rightarrow X_2.
+$$
+
+Ici, nous le pouvons uniquement parce que **nous avons construit la population**.
+
+Cette différence rend la simulation particulièrement utile pour apprendre à ne pas confondre structure connue et structure inférée.
+
+### Effets directs, indirects et totaux
+
+Le tableau de structure de **multreg** fournit aussi les effets vrais de chaque $X$ sur $Y$ :
+
+- effet direct;
+- effet indirect;
+- effet total.
+
+Supposons que $X_1$ possède un effet direct de
+
+$$
+0.45
+$$
+
+mais qu'il influence aussi des prédicteurs qui ont eux-mêmes un effet sur $Y$.
+
+Son effet total pourra alors être supérieur à 0.45.
+
+On peut écrire conceptuellement :
+
+$$
+\text{effet total}
+=
+\text{effet direct}
++
+\text{effet indirect}.
+$$
+
+Cette distinction deviendra importante lorsque nous comparerons les corrélations brutes et les coefficients du modèle complet.
+
+### Ce que nous cherchons à estimer
+
+Lorsque tous les prédicteurs pertinents du générateur sont inclus dans le modèle complet, le coefficient de $X_j$ vise essentiellement son **effet direct** dans cette population simulée.
+
+Ainsi,
+
+$$
+b_1
+$$
+
+doit être comparé à
+
+$$
+\beta_1,
+$$
+
+et non nécessairement à l'effet total de $X_1$.
+
+Une forte relation brute entre $X_1$ et $Y$ peut contenir à la fois sa contribution directe et des relations transmises par d'autres prédicteurs.
+
+Voilà pourquoi une corrélation et un coefficient multiple ne répondent pas à la même question.
+
+## Ajuster le modèle complet
+
+Passons maintenant à l'onglet **Analyse**.
+
+Choisissons $Y$ comme variable dépendante et
+
+$$
+X_1,\ldots,X_5
+$$
+
+comme prédicteurs.
+
+Le modèle estimé est
+
+$$
+Y
+=
+b_0
++
+b_1X_1
++
+b_2X_2
++
+b_3X_3
++
+b_4X_4
++
+b_5X_5
++
+e.
+$$
+
+L'objectif n'est pas encore de décider quelle variable est la plus importante. Nous devons d'abord comprendre ce que l'ensemble du modèle nous apprend.
+
+### La première question : le modèle explique-t-il quelque chose?
+
+Commençons par le test global.
+
+L'hypothèse nulle est
+
+$$
+H_0:
+\beta_1=
+\beta_2=
+\beta_3=
+\beta_4=
+\beta_5=0.
+$$
+
+L'hypothèse alternative est qu'au moins un coefficient de population est différent de zéro.
+
+Dans le scénario que nous avons construit, nous nous attendons normalement à rejeter $H_0$, puisque plusieurs effets directs sont non nuls.
+
+Mais la conclusion statistique doit toujours être formulée à partir du résultat obtenu dans l'échantillon.
+
+Une interprétation appropriée serait :
+
+> L'ensemble constitué de la préparation académique, de la motivation, du temps d'étude, de l'assiduité et de l'autorégulation est associé de façon significative à la performance finale.
+
+Remarquons le mot **associé**.
+
+Même si nous connaissons la structure causale de notre simulation, une formulation destinée à une étude réelle devrait rester prudente.
+
+### Le R²
+
+Le coefficient de détermination
+
+$$
+R^2
+$$
+
+indique la proportion de la variance observée de la performance qui est expliquée par l'ensemble des cinq prédicteurs dans l'échantillon.
+
+Supposons, uniquement pour illustrer l'interprétation, que l'on obtienne
+
+$$
+R^2=0.48.
+$$
+
+Nous dirions :
+
+> Environ 48 % de la variance observée de la performance finale est expliquée conjointement par les cinq prédicteurs du modèle.
+
+Nous ne dirions pas :
+
+> Ces cinq variables causent 48 % de la réussite universitaire.
+
+Le $R^2$ est une mesure de variance expliquée par le modèle, pas une proportion de causalité.
+
+### Le R² ajusté
+
+Avec cinq prédicteurs, il est également utile d'examiner
+
+$$
+R^2_{\text{ajusté}}.
+$$
+
+Contrairement au $R^2$, cette mesure tient compte du nombre de prédicteurs relativement à la taille de l'échantillon.
+
+Avec
+
+$$
+n=500
+$$
+
+et seulement cinq prédicteurs réellement reliés à $Y$, le $R^2$ ajusté devrait généralement rester assez proche du $R^2$.
+
+Un écart très important entre les deux attirerait davantage l'attention dans un petit échantillon ou un modèle contenant de nombreux prédicteurs peu informatifs.
+
+## Interpréter les coefficients
+
+Nous pouvons maintenant examiner les coefficients individuels.
+
+Supposons que le coefficient estimé pour $X_3$, le temps d'étude, soit positif.
+
+L'interprétation correcte est :
+
+> À valeurs comparables de préparation académique, motivation, assiduité et autorégulation, une augmentation d'une unité du temps d'étude est associée à une augmentation moyenne de $b_3$ unités de performance finale.
+
+Cette phrase est plus longue que :
+
+> Plus on étudie, meilleure est la note.
+
+Mais elle dit précisément ce que le modèle estime.
+
+### « Toutes choses égales par ailleurs »
+
+L'expression
+
+> toutes choses égales par ailleurs
+
+est souvent utilisée pour interpréter un coefficient multiple.
+
+Elle doit être comprise comme une comparaison statistique conditionnelle.
+
+Pour $X_3$, nous comparons des observations ayant des valeurs semblables des autres prédicteurs mais différant sur $X_3$.
+
+Nous ne prétendons pas avoir expérimentalement forcé deux étudiants identiques à étudier pendant des durées différentes.
+
+Cette nuance devient essentielle lorsque l'on passe de l'interprétation statistique à une éventuelle interprétation causale.
+
+### Comparer l'estimation à la vérité simulée
+
+L'un des grands avantages de cet exemple est que nous connaissons
+
+$$
+\beta_3=0.35.
+$$
+
+Si l'échantillon produit par exemple
+
+$$
+b_3=0.37,
+$$
+
+nous pouvons constater que l'estimation est proche du paramètre générateur.
+
+Si elle produit
+
+$$
+b_3=0.29,
+$$
+
+cela ne signifie pas que le modèle est nécessairement mauvais. L'écart peut simplement provenir de la variabilité d'échantillonnage.
+
+En répétant la simulation, les estimations changeraient autour des paramètres de population.
+
+### Pourquoi les coefficients bruts ne classent pas l'importance
+
+Supposons que nous obtenions
+
+$$
+b_1=0.42
+$$
+
+et
+
+$$
+b_3=0.31.
+$$
+
+Il serait tentant de conclure que la préparation académique est « plus importante » que le temps d'étude.
+
+Cette conclusion est prématurée.
+
+Les prédicteurs peuvent avoir des variances différentes.
+
+Un coefficient brut représente un changement de $Y$ pour **une unité** du prédicteur. Si les unités et dispersions diffèrent, les coefficients ne sont pas directement comparables comme mesures d'importance.
+
+Nous devons examiner les autres indicateurs fournis par **multreg**.
+
+## Plusieurs réponses à la question « quel prédicteur compte le plus? »
+
+La table des coefficients de **multreg** fournit plusieurs mesures :
+
+- coefficient brut;
+- coefficient standardisé $\beta$;
+- corrélation partielle;
+- corrélation semi-partielle;
+- importance relative.
+
+Cette richesse n'est pas une redondance. Chaque mesure répond à une question différente.
+
+### Le coefficient standardisé
+
+Le coefficient standardisé est
+
+$$
+\beta_j^\ast
+=
+b_j\frac{s_{X_j}}{s_Y}.
+$$
+
+Il exprime la variation attendue de $Y$ en écart-type associée à une variation d'un écart-type de $X_j$, conditionnellement aux autres prédicteurs.
+
+Il permet donc une comparaison indépendante des unités originales.
+
+Supposons que $X_1$ ait le plus grand coefficient brut mais que $X_3$ possède un coefficient standardisé presque aussi élevé.
+
+Nous apprendrions alors qu'une partie de la différence entre les coefficients bruts provenait de leurs échelles.
+
+### La corrélation partielle
+
+La corrélation partielle répond à une autre question :
+
+> Quelle est la force de la relation entre $X_j$ et $Y$ après avoir retiré des deux variables l'information linéaire associée aux autres prédicteurs?
+
+Une forte corrélation partielle indique une relation conditionnelle importante.
+
+Elle ne mesure toutefois pas directement la proportion de la variance totale de $Y$ qui est uniquement attribuable au prédicteur.
+
+### La corrélation semi-partielle
+
+La corrélation semi-partielle retire des autres prédicteurs l'information contenue dans $X_j$, mais conserve $Y$ sur son échelle de variance totale.
+
+Son carré possède une interprétation particulièrement utile :
+
+$$
+sr_j^2
+=
+\Delta R^2
+$$
+
+lorsque le prédicteur est ajouté en dernier au modèle.
+
+Elle répond donc à la question :
+
+> Quelle proportion supplémentaire de la variance totale de $Y$ ce prédicteur explique-t-il de façon unique au-delà des autres?
+
+### Pourquoi une variable importante peut avoir un petit sr²
+
+Revenons à la motivation.
+
+Supposons que $X_2$ soit fortement relié au temps d'étude et à l'assiduité.
+
+Une partie importante de l'information que $X_2$ possède sur la performance peut alors être partagée avec $X_3$ et $X_4$.
+
+Sa corrélation semi-partielle peut être relativement faible.
+
+Cela ne signifie pas que la motivation est sans rapport avec la réussite.
+
+Cela signifie qu'une faible proportion de variance de $Y$ lui est **strictement unique** une fois les autres variables présentes.
+
+Cette distinction est centrale dans les sciences sociales, où les prédicteurs sont rarement indépendants.
+
+## L'importance relative
+
+L'importance relative LMG permet d'aborder la variance partagée autrement.
+
+Au lieu d'attribuer uniquement la variance unique, elle considère les différents ordres possibles d'entrée des prédicteurs et moyenne leurs contributions à $R^2$.
+
+Elle permet ainsi de répartir l'ensemble de la variance expliquée entre les variables.
+
+Supposons, uniquement comme illustration, que l'application attribue approximativement :
+
+| Prédicteur | Importance relative |
+|---|---:|
+| préparation académique | 30 % |
+| motivation | 12 % |
+| temps d'étude | 25 % |
+| assiduité | 15 % |
+| autorégulation | 18 % |
+
+Nous pourrions dire que, **dans la variance expliquée par ce modèle**, la préparation académique et le temps d'étude représentent les parts relatives les plus importantes.
+
+Nous ne dirions pas qu'ils sont les « causes les plus importantes » de la réussite.
+
+### Pourquoi cette conclusion diffère du sr²
+
+Le $sr^2$ attribue uniquement la contribution unique.
+
+LMG répartit aussi la variance partagée.
+
+Une variable fortement reliée à d'autres prédicteurs peut donc avoir :
+
+- une petite contribution strictement unique;
+- mais une importance relative appréciable.
+
+Les deux résultats ne se contredisent pas.
+
+Ils répondent à deux définitions différentes de la contribution.
+
+### Ce que l'étudiant devrait apprendre ici
+
+La question
+
+> Quel prédicteur est le plus important?
+
+est incomplète.
+
+Il faut demander :
+
+> Important selon quel critère?
+
+Pour la pente conditionnelle en unités originales : coefficient brut.
+
+Pour comparer les pentes conditionnelles sur une échelle commune : coefficient standardisé.
+
+Pour la force de la relation conditionnelle : corrélation partielle.
+
+Pour la contribution strictement unique à $R^2$ : corrélation semi-partielle au carré.
+
+Pour répartir la variance expliquée, y compris sa partie partagée : importance relative.
+
+C'est précisément parce que les prédicteurs sont reliés entre eux que plusieurs mesures sont nécessaires.
+
+## Ajouter une question hiérarchique
+
+Imaginons maintenant que l'équipe pédagogique possède une question plus précise.
+
+Elle considère que la préparation académique antérieure constitue une information disponible **avant l'entrée à l'université**. Elle veut ensuite savoir ce que les caractéristiques plus directement liées au comportement universitaire ajoutent à la prédiction de la performance.
+
+La question devient :
+
+> La motivation, le temps d'étude, l'assiduité et l'autorégulation apportent-ils une information supplémentaire sur la performance au-delà de la préparation académique antérieure?
+
+Cette question justifie une régression hiérarchique.
+
+### Un ordre fondé sur la question, pas sur la causalité
+
+Nous pourrions faire entrer :
+
+1. la préparation académique;
+2. puis les variables liées à l'expérience universitaire.
+
+L'ordre possède ici une justification analytique : distinguer ce qui est connu avant l'université de l'information supplémentaire apportée par les comportements et caractéristiques actuels.
+
+Nous ne prétendons pas que cet ordre constitue nécessairement la chaîne causale réelle.
+
+Cette distinction est exactement celle développée au chapitre sur la régression hiérarchique.
+
+### Le premier modèle
+
+Le premier modèle pourrait être
+
+$$
+Y=b_0+b_1X_1+e.
+$$
+
+Son $R^2$ indique la part de variance de la performance expliquée par la préparation académique seule.
+
+Supposons :
+
+$$
+R_1^2=0.25.
+$$
+
+La préparation antérieure expliquerait alors 25 % de la variance observée de la performance dans cet échantillon.
+
+### Le modèle suivant
+
+Ajoutons ensuite les quatre autres prédicteurs :
+
+$$
+Y=
+b_0+
+b_1X_1+
+b_2X_2+
+b_3X_3+
+b_4X_4+
+b_5X_5+
+e.
+$$
+
+Supposons que
+
+$$
+R_2^2=0.48.
+$$
+
+L'augmentation est
+
+$$
+\Delta R^2
+=
+0.48-0.25
+=
+0.23.
+$$
+
+Nous pourrions alors dire :
+
+> Les variables de motivation, temps d'étude, assiduité et autorégulation expliquent conjointement 23 % de variance supplémentaire de la performance au-delà de la préparation académique antérieure.
+
+Voilà une question de recherche beaucoup plus précise que « quelles variables sont corrélées avec les notes? ».
+
+### Le test F de changement
+
+Le test de changement de $R^2$ permet de déterminer si cette amélioration est plus grande que ce que l'on attendrait par simple variabilité d'échantillonnage sous l'hypothèse que les nouveaux coefficients sont nuls.
+
+Si le test est significatif, nous concluons que le bloc ajouté apporte une information statistiquement détectable au-delà du premier modèle.
+
+L'intérêt substantiel de l'analyse est alors clair :
+
+> La réussite universitaire n'est pas seulement associée à ce que les étudiants apportent avec eux au départ; les variables du second bloc contiennent également une information supplémentaire sur les différences de performance.
+
+Dans une étude observationnelle, il faudrait encore éviter de transformer cette conclusion en affirmation causale.
+
+## Regarder l'évolution des coefficients
+
+La régression hiérarchique permet aussi d'examiner comment les coefficients changent à mesure que d'autres prédicteurs entrent dans le modèle.
+
+Supposons que le coefficient de motivation soit relativement élevé lorsqu'elle est introduite tôt, puis diminue lorsque le temps d'étude et l'assiduité sont ajoutés.
+
+Une interprétation correcte serait :
+
+> Une partie de l'information initialement associée à la motivation est partagée avec le temps d'étude et l'assiduité.
+
+Une interprétation incorrecte serait :
+
+> Le temps d'étude médie nécessairement l'effet de la motivation.
+
+La régression multiple seule ne permet pas d'identifier ce mécanisme causal.
+
+### Pourquoi le graphique d'évolution est utile
+
+Le graphique de **multreg** permet de voir immédiatement quels coefficients sont stables et lesquels dépendent fortement de la composition du modèle.
+
+Un coefficient presque inchangé après l'ajout des autres variables indique que sa relation conditionnelle est relativement indépendante de l'information nouvellement introduite.
+
+Un coefficient qui change fortement révèle au contraire une importante réorganisation de variance partagée.
+
+Ce graphique transforme la construction du modèle en un raisonnement dynamique plutôt qu'en une simple table finale.
+
+## Vérifier la colinéarité
+
+Avant d'interpréter trop fermement les coefficients individuels, examinons **Diagnostics > Colinéarité**.
+
+Dans notre scénario, certaines variables étudiantes ont été volontairement générées comme étant reliées.
+
+Il est donc normal que les VIF soient supérieurs à 1.
+
+La question n'est pas :
+
+> Les prédicteurs sont-ils corrélés?
+
+Ils le sont.
+
+La question est :
+
+> Leur redondance est-elle suffisamment forte pour compromettre sérieusement la précision des coefficients individuels?
+
+### Lire les VIF et tolérances
+
+Supposons que les VIF se situent approximativement entre 1.3 et 2.8.
+
+Cette configuration indiquerait de la variance partagée, mais pas une redondance extrême.
+
+Nous ne chercherions surtout pas à rendre tous les VIF égaux à 1.
+
+Dans une étude sur la réussite, il serait même étonnant que motivation, étude, assiduité et autorégulation soient complètement indépendantes.
+
+La corrélation entre construits pertinents fait partie du phénomène étudié.
+
+### Examiner les indices de conditionnement
+
+Nous examinons ensuite les valeurs propres et indices de conditionnement.
+
+Si aucun indice très élevé n'est accompagné de grandes proportions de variance pour plusieurs coefficients sur la même dimension, le diagnostic global serait plutôt rassurant.
+
+Une conclusion possible serait :
+
+> Les prédicteurs partagent une certaine information, mais les diagnostics ne suggèrent pas une dépendance linéaire suffisamment sévère pour empêcher une interprétation raisonnable des coefficients.
+
+Cette conclusion est plus informative que :
+
+> Tous les VIF sont sous 5, donc aucun problème.
+
+## Vérifier les postulats
+
+Passons maintenant à **Diagnostics > Postulats**.
+
+Nous devons examiner trois questions distinctes :
+
+- la forme de la moyenne conditionnelle;
+- la constance de la variance résiduelle;
+- la distribution des résidus.
+
+### Linéarité et spécification
+
+Commençons par le graphique des résidus en fonction des valeurs prédites et la courbe LOESS.
+
+Dans un scénario satisfaisant, nous espérons voir un nuage sans courbure systématique, centré autour de zéro.
+
+La courbe LOESS devrait demeurer approximativement horizontale.
+
+Le test RESET complète cette inspection.
+
+Si
+
+$$
+p_{\text{RESET}}>0.05
+$$
+
+et que le graphique ne montre pas de structure évidente, nous n'avons pas d'indice important de mauvaise spécification détectable par ces outils.
+
+Nous ne dirons pas que la linéarité est « prouvée ».
+
+Nous dirons que les diagnostics ne mettent pas en évidence de violation importante.
+
+### Homoscédasticité
+
+Examinons ensuite la dispersion verticale des résidus.
+
+Si elle reste relativement comparable sur l'étendue des valeurs prédites, le graphique est compatible avec une variance approximativement constante.
+
+Le test de Breusch-Pagan apporte un complément formel.
+
+Si
+
+$$
+p_{\text{BP}}>0.05,
+$$
+
+nous ne rejetons pas l'hypothèse d'homoscédasticité.
+
+Encore une fois, cette absence de rejet doit être interprétée avec le graphique et la taille de l'échantillon.
+
+### Normalité
+
+Le QQ plot permet d'examiner la distribution des résidus.
+
+Avec
+
+$$
+n=500,
+$$
+
+Shapiro-Wilk peut devenir sensible à de petites déviations.
+
+Supposons que le QQ plot soit très raisonnable mais que Shapiro-Wilk produise
+
+$$
+p=0.04.
+$$
+
+Nous ne devrions pas déclarer le modèle invalide.
+
+Une formulation plus appropriée serait :
+
+> Le test de Shapiro-Wilk détecte une légère déviation à la normalité, mais le QQ plot ne montre pas d'écart majeur. Compte tenu de la taille de l'échantillon, cette déviation semble de portée limitée pour l'interprétation générale du modèle.
+
+Cette phrase montre une compréhension beaucoup plus mature du diagnostic.
+
+## Examiner les points influents
+
+Passons à **Diagnostics > Points influents**.
+
+Nous examinons d'abord les résidus studentisés.
+
+Quelques observations peuvent dépasser
+
+$$
+|r_i|>2.
+$$
+
+Avec 500 observations, ce résultat n'est pas surprenant en soi.
+
+Nous cherchons surtout à savoir si certains cas se distinguent fortement de l'ensemble.
+
+### Le levier
+
+Nous examinons ensuite les observations à fort levier.
+
+Un étudiant peut présenter une combinaison inhabituelle de préparation, motivation, étude, assiduité et autorégulation.
+
+Par exemple, un étudiant pourrait avoir une très forte préparation académique mais une très faible assiduité et très peu de temps d'étude.
+
+Aucune variable n'est nécessairement aberrante prise séparément. C'est leur combinaison qui peut être rare.
+
+Cette observation peut alors posséder un levier élevé.
+
+### La distance de Cook
+
+Nous regardons enfin la distance de Cook.
+
+Supposons qu'une observation possède un levier relativement élevé mais un petit résidu.
+
+Sa distance de Cook peut rester modérée.
+
+Elle est inhabituelle dans l'espace des prédicteurs, mais elle suit bien la relation du modèle.
+
+Une autre observation combinant levier élevé et grand résidu pourrait avoir une distance de Cook nettement plus grande.
+
+C'est cette seconde configuration qui mérite davantage d'attention pour la stabilité de l'ajustement.
+
+### Ne pas supprimer automatiquement
+
+Si une observation dépasse
+
+$$
+D_i>\frac{4}{n},
+$$
+
+nous l'examinons.
+
+Nous ne la supprimons pas.
+
+Avec les données simulées, nous savons même qu'elle a été produite par le même mécanisme que toutes les autres.
+
+Ce simple fait constitue une démonstration puissante : un point statistiquement inhabituel peut être **parfaitement valide**.
+
+## Examiner les cas multivariés
+
+Dans **Diagnostics > Cas multivariés**, examinons maintenant la distance de Mahalanobis.
+
+L'application compare les observations à la référence
+
+$$
+\chi^2_{p,0.975}.
+$$
+
+Avec cinq prédicteurs,
+
+$$
+p=5.
+$$
+
+Certaines observations peuvent dépasser cette référence.
+
+Cela signifie que leur combinaison de valeurs des cinq prédicteurs est inhabituelle relativement à la structure multivariée de l'échantillon.
+
+### Relier Mahalanobis au contexte
+
+Un étudiant pourrait, par exemple, présenter :
+
+- une excellente préparation académique;
+- une motivation élevée;
+- très peu de temps d'étude;
+- une faible assiduité;
+- une forte autorégulation.
+
+Aucune de ces caractéristiques n'est nécessairement impossible.
+
+Mais si cette combinaison est très rare compte tenu des relations habituelles entre les variables, la distance de Mahalanobis peut être élevée.
+
+Voilà ce qu'un diagnostic multivarié détecte et qu'une série de vérifications univariées pourrait manquer.
+
+## Revenir à la question de recherche
+
+Nous avons maintenant examiné beaucoup de résultats.
+
+Il faut éviter que l'analyse devienne une collection de statistiques sans fil conducteur.
+
+![Vue d'ensemble de l'onglet **Analyse > Modèle Complet** pour le scénario à cinq prédicteurs de ce chapitre, réunissant $R^2$, test global et table des coefficients.](images/multreg-chap09-modele-final.png){#fig-modele-final-ch9 width="90%"}
+
+La @fig-modele-final-ch9 rassemble les éléments qui permettent de répondre à la question de recherche : la performance globale du modèle et la contribution de chaque prédicteur.
+
+Revenons à notre question :
+
+> Dans quelle mesure la préparation académique, la motivation, le temps d'étude, l'assiduité et l'autorégulation permettent-ils d'expliquer les différences de performance finale, et lesquelles conservent une contribution propre lorsque les autres sont prises en compte?
+
+Une réponse complète pourrait être structurée en quatre idées.
+
+### L'ensemble des variables apporte une information substantielle
+
+Le test global et le $R^2$ indiquent si l'ensemble des cinq prédicteurs est associé à la performance et quelle proportion de sa variance est expliquée dans l'échantillon.
+
+Cela répond à la question collective.
+
+### Les relations brutes et conditionnelles ne sont pas identiques
+
+Les coefficients du modèle complet montrent comment chaque relation se transforme lorsque les autres variables sont prises en compte.
+
+Cette étape permet de distinguer l'information propre d'un prédicteur de l'information qu'il partage avec les autres.
+
+### L'importance dépend de ce que l'on veut mesurer
+
+Les coefficients standardisés, corrélations partielles, semi-partielles et importances relatives ne produisent pas nécessairement le même classement.
+
+Cette divergence n'est pas un problème.
+
+Elle révèle les différentes façons dont les prédicteurs participent à l'explication de la performance.
+
+### Les conclusions sont crédibles seulement si le modèle est suffisamment stable
+
+Les diagnostics de colinéarité, de postulats et d'influence indiquent dans quelle mesure l'interprétation des coefficients peut être considérée comme raisonnablement stable.
+
+Une conclusion statistique n'est pas seulement une valeur de $p$. Elle dépend aussi de la qualité de l'ajustement et de sa sensibilité aux données.
+
+## Ce que la régression multiple apporte réellement
+
+Nous pouvons maintenant comparer ce que nous savions avant et après l'analyse.
+
+Avant la régression, nous pouvions constater que plusieurs caractéristiques étaient corrélées avec la performance.
+
+Après la régression multiple, nous pouvons aller beaucoup plus loin.
+
+Nous pouvons déterminer :
+
+- quelle proportion de variance est expliquée collectivement;
+- quelles relations subsistent lorsque les autres prédicteurs sont contrôlés statistiquement;
+- quelle information est unique et quelle information est partagée;
+- ce qu'un ensemble de variables ajoute au-delà d'un bloc déjà connu;
+- si les coefficients sont fragilisés par la colinéarité;
+- si la forme du modèle semble adéquate;
+- si quelques observations dominent l'ajustement.
+
+La méthode ne fournit donc pas seulement « cinq coefficients au lieu d'un ».
+
+Elle permet de **décomposer une question multivariée**.
+
+### Une question d'intervention
+
+Supposons maintenant qu'un responsable pédagogique lise les résultats et demande :
+
+> Alors, devons-nous obliger les étudiants à étudier davantage?
+
+La régression multiple ne permet pas, à elle seule, de répondre à cette question.
+
+Même si le coefficient du temps d'étude est positif et significatif, l'étude reste observationnelle dans son interprétation substantielle.
+
+Des variables non mesurées peuvent influencer à la fois le temps d'étude et la performance.
+
+La relation peut aussi dépendre de la qualité plutôt que seulement de la quantité de l'étude.
+
+Pour conclure qu'une intervention augmentant le temps d'étude **causerait** une amélioration des notes, il faudrait un raisonnement causal et un plan de recherche appropriés.
+
+### Une question de prédiction
+
+Un autre responsable pourrait demander :
+
+> Pouvons-nous utiliser ce modèle pour identifier dès maintenant les étudiants qui risquent d'échouer?
+
+Notre analyse montre que les variables sont associées à la performance dans l'échantillon.
+
+Mais une véritable application prédictive demanderait une étape supplémentaire : évaluer la performance du modèle sur de nouvelles observations ou dans un échantillon de validation.
+
+Un bon $R^2$ dans les données utilisées pour ajuster le modèle ne garantit pas automatiquement la même performance hors échantillon.
+
+La régression multiple peut servir à la prédiction, mais la validation prédictive constitue une question distincte.
+
+### Une question d'explication
+
+Notre question actuelle est principalement explicative :
+
+> Comment plusieurs caractéristiques étudiantes se combinent-elles statistiquement pour rendre compte des différences de performance?
+
+Pour cette question, les coefficients conditionnels, les contributions uniques, la variance partagée et les diagnostics sont particulièrement pertinents.
+
+La même régression peut donc être utilisée dans des démarches différentes, mais les critères d'évaluation du modèle changent selon l'objectif.
+
+## Ce que la simulation nous apprend de plus
+
+Dans une véritable étude, nous nous arrêterions ici avec une conclusion prudente.
+
+Mais la simulation nous permet une étape supplémentaire : comparer notre interprétation à la vérité génératrice.
+
+### Les coefficients estimés sont-ils proches des effets directs?
+
+Comparons
+
+$$
+b_j
+$$
+
+aux paramètres
+
+$$
+\beta_j.
+$$
+
+Avec un échantillon de 500 observations et une colinéarité modérée, nous devrions généralement obtenir des estimations raisonnablement proches des effets directs vrais, sans correspondance parfaite.
+
+Cette comparaison montre concrètement ce qu'est un estimateur.
+
+Le coefficient observé n'est pas « l'effet vrai ». Il est une estimation fondée sur un échantillon particulier.
+
+### Les corrélations brutes correspondent-elles aux effets directs?
+
+Pas nécessairement.
+
+Un prédicteur possédant un effet direct modéré peut avoir une forte corrélation avec $Y$ parce qu'il possède aussi des chemins indirects ou partage de l'information avec d'autres variables.
+
+À l'inverse, un effet direct substantiel peut être moins évident dans la corrélation brute selon la structure entre prédicteurs.
+
+Cette comparaison constitue l'une des meilleures démonstrations de la différence entre association marginale et relation conditionnelle.
+
+### L'importance relative correspond-elle au plus grand effet direct?
+
+Pas nécessairement non plus.
+
+L'importance relative dépend de la quantité de variance de $Y$ expliquée par un prédicteur, y compris la variance partagée.
+
+Elle dépend donc aussi :
+
+- de la variance du prédicteur;
+- de ses relations avec les autres $X$;
+- de la structure globale du modèle.
+
+Le prédicteur ayant le plus grand $\beta_j$ vrai n'est donc pas obligé d'obtenir le plus grand pourcentage d'importance relative.
+
+Les deux mesures répondent à des questions différentes.
+
+## Une deuxième expérience : augmenter la dépendance entre prédicteurs
+
+Pour comprendre encore mieux l'apport de la méthode, conservons approximativement :
+
+- le même $n$;
+- les mêmes effets directs;
+- le même niveau de bruit.
+
+Augmentons maintenant l'amplitude des relations entre variables indépendantes.
+
+Nous créons ainsi une population où préparation, motivation, étude, assiduité et autorégulation sont beaucoup plus interdépendantes.
+
+### Ce qui devrait changer
+
+Les corrélations entre prédicteurs devraient généralement augmenter.
+
+Les VIF peuvent augmenter et les tolérances diminuer.
+
+Certains indices de conditionnement peuvent devenir plus élevés.
+
+Les erreurs-types de certains coefficients peuvent augmenter.
+
+Les coefficients estimés peuvent devenir plus sensibles à l'échantillon.
+
+Les contributions semi-partielles peuvent diminuer parce qu'une plus grande partie de l'information est partagée.
+
+Les contributions hiérarchiques peuvent devenir plus sensibles à l'ordre d'entrée.
+
+### Ce qui ne change pas nécessairement
+
+Les effets directs vrais que nous avons fixés ne changent pas simplement parce que les prédicteurs deviennent plus corrélés.
+
+Si
+
+$$
+\beta_3=0.35,
+$$
+
+il reste 0.35 dans la population génératrice tant que nous ne modifions pas ce paramètre.
+
+Ce qui change est notre capacité à **estimer séparément** cet effet à partir des données.
+
+Cette expérience montre parfaitement la différence entre propriété de population et difficulté d'estimation.
+
+## Une troisième expérience : réduire la taille de l'échantillon
+
+Revenons à une dépendance modérée entre prédicteurs, mais réduisons maintenant la taille d'échantillon, par exemple à
+
+$$
+n=50.
+$$
+
+Conservons les mêmes effets directs et un bruit comparable.
+
+### Ce que l'on devrait observer
+
+Les estimations des coefficients devraient devenir plus variables d'une simulation à l'autre.
+
+Les erreurs-types augmenteront généralement.
+
+Certaines valeurs de $p$ pourront franchir ou ne plus franchir 0.05 selon l'échantillon.
+
+Le $R^2$ lui-même fluctuera davantage.
+
+Les diagnostics graphiques seront moins stables.
+
+Les tests de postulats auront moins de puissance.
+
+Quelques observations particulières pourront exercer une influence plus importante.
+
+La population n'a pourtant pas changé.
+
+### Une leçon fondamentale
+
+Cette expérience permet de comprendre une idée difficile à transmettre avec des données réelles :
+
+> Un résultat non significatif ne signifie pas nécessairement qu'il n'existe aucun effet dans la population.
+
+Nous savons ici que certains
+
+$$
+\beta_j
+$$
+
+sont non nuls parce que nous les avons définis.
+
+Si un petit échantillon produit
+
+$$
+p>0.05,
+$$
+
+nous voyons directement qu'une absence de rejet peut provenir d'un manque de précision.
+
+La simulation rend visible la différence entre **absence d'effet** et **absence de preuve suffisante dans un échantillon**.
+
+## Une quatrième expérience : augmenter le bruit
+
+Conservons maintenant la taille d'échantillon et la structure des prédicteurs, mais augmentons le bruit.
+
+Les paramètres directs demeurent les mêmes.
+
+Cependant, une plus grande part de la performance devient imprévisible à partir des cinq variables.
+
+### Conséquences attendues
+
+Le $R^2$ devrait généralement diminuer.
+
+Les erreurs-types peuvent augmenter.
+
+Les statistiques $t$ devraient devenir moins grandes en valeur absolue.
+
+Les intervalles de confiance seraient plus larges.
+
+Certaines relations pourraient devenir plus difficiles à détecter.
+
+Encore une fois, les effets vrais n'ont pas nécessairement changé.
+
+C'est le rapport entre signal et bruit qui s'est détérioré.
+
+### Pourquoi cette expérience est importante
+
+Dans les sciences humaines, sociales, éducatives et de la santé, des $R^2$ modestes ne signifient pas nécessairement que les phénomènes étudiés sont sans intérêt.
+
+Les comportements humains sont influencés par de nombreux facteurs.
+
+Une variable peut posséder une relation réelle et substantiellement pertinente tout en n'expliquant qu'une fraction de la variance totale.
+
+L'interprétation doit donc tenir compte du contexte, pas seulement chercher des $R^2$ spectaculaires.
+
+## Comment rédiger les résultats
+
+Imaginons maintenant qu'il faille présenter cette analyse dans un travail universitaire.
+
+Une rédaction cohérente pourrait suivre la logique suivante.
+
+### Décrire l'objectif
+
+Commencez par la question substantielle :
+
+> Une régression linéaire multiple a été utilisée afin d'examiner la relation entre la performance finale et cinq caractéristiques étudiantes : préparation académique antérieure, motivation, temps d'étude, assiduité et autorégulation.
+
+Cette phrase dit **pourquoi** le modèle est utilisé.
+
+### Présenter le modèle global
+
+Indiquez ensuite le résultat du test global, le $R^2$ et le $R^2$ ajusté.
+
+Par exemple :
+
+> Le modèle global était statistiquement significatif et expliquait une proportion substantielle de la variance de la performance finale.
+
+Dans un véritable rapport, on ajouterait naturellement les valeurs numériques observées.
+
+### Interpréter les coefficients importants
+
+Présentez ensuite les coefficients en insistant sur leur caractère conditionnel.
+
+Par exemple :
+
+> À niveaux comparables des autres prédicteurs, le temps d'étude demeurait positivement associé à la performance finale.
+
+Cette formulation est préférable à :
+
+> Le temps d'étude augmente la performance.
+
+La seconde formulation introduit une causalité que le modèle statistique seul ne justifie pas.
+
+### Décrire les contributions
+
+Si l'objectif porte sur l'importance des prédicteurs, précisez la mesure utilisée.
+
+Par exemple :
+
+> La préparation académique et le temps d'étude représentaient les plus grandes parts de l'importance relative du modèle, tandis que certaines variables présentaient des contributions uniques plus modestes en raison de variance partagée avec les autres prédicteurs.
+
+Cette formulation distingue correctement importance relative et contribution unique.
+
+### Présenter l'analyse hiérarchique
+
+Si la question de recherche justifie l'ordre choisi :
+
+> Après prise en compte de la préparation académique antérieure, l'ajout des variables liées aux comportements et caractéristiques universitaires expliquait une proportion supplémentaire de la variance de la performance.
+
+On rapporterait ensuite
+
+$$
+\Delta R^2
+$$
+
+et le test $F$ de changement.
+
+### Résumer les diagnostics
+
+Il n'est généralement pas nécessaire de transformer la section de résultats en inventaire de toutes les valeurs diagnostiques.
+
+Une synthèse pourrait être :
+
+> Les diagnostics ne révélaient pas de colinéarité sévère ni de structure résiduelle majeure remettant en cause l'interprétation du modèle. Quelques observations inhabituelles ont été repérées, mais aucune ne dominait à elle seule l'ajustement.
+
+Cette phrase doit évidemment être adaptée aux résultats réellement observés.
+
+## Ce qu'il ne faudrait pas écrire
+
+Plusieurs formulations seraient excessives.
+
+Évitez :
+
+> La motivation cause de meilleures notes.
+
+Évitez :
+
+> Le prédicteur ayant le plus grand bêta est la variable la plus importante.
+
+Évitez :
+
+> Tous les VIF sont inférieurs à 5, donc il n'existe aucune colinéarité.
+
+Évitez :
+
+> Shapiro-Wilk est significatif, donc la régression n'est pas valide.
+
+Évitez :
+
+> Les observations dépassant $4/n$ ont été supprimées.
+
+Évitez :
+
+> Le modèle explique 48 % des causes de la réussite.
+
+Chacune de ces phrases transforme un indicateur statistique en conclusion plus forte que ce qu'il permet réellement d'affirmer.
+
+## Ce qu'une bonne analyse permet d'affirmer
+
+Une bonne analyse pourrait plutôt conclure :
+
+> Dans cet échantillon, les cinq caractéristiques étudiantes fournissent conjointement une information substantielle sur les différences de performance finale. Plusieurs prédicteurs conservent une relation conditionnelle avec la performance lorsque les autres sont pris en compte, mais une partie de l'information explicative est partagée entre eux. L'analyse hiérarchique montre que les variables liées aux comportements et caractéristiques universitaires ajoutent de l'information au-delà de la préparation académique antérieure. Les diagnostics permettent ensuite d'évaluer si ces conclusions sont suffisamment stables pour être interprétées.
+
+Cette conclusion est plus nuancée, mais aussi beaucoup plus riche.
+
+## De la question simple au raisonnement multivarié
+
+Reprenons le chemin parcouru.
+
+La question initiale était :
+
+> Pourquoi certains étudiants réussissent-ils mieux que d'autres?
+
+Une analyse bivariée aurait pu produire une série de réponses simples :
+
+- la préparation est corrélée avec la réussite;
+- la motivation est corrélée avec la réussite;
+- le temps d'étude est corrélé avec la réussite;
+- l'assiduité est corrélée avec la réussite;
+- l'autorégulation est corrélée avec la réussite.
+
+La régression multiple révèle que ces cinq phrases ne sont pas indépendantes.
+
+Les prédicteurs se chevauchent, se complètent et parfois se redistribuent l'information explicative.
+
+La véritable question devient alors :
+
+> Comment ces différentes sources d'information s'organisent-elles lorsqu'elles sont considérées simultanément?
+
+C'est là que réside l'apport intellectuel de la régression multiple.
+
+## Une méthode pour raisonner, pas seulement calculer
+
+La régression multiple est parfois enseignée comme une extension mécanique de la régression simple :
+
+$$
+Y=a+bX
+$$
+
+devient
+
+$$
+Y=a+b_1X_1+b_2X_2+\cdots+b_pX_p.
+$$
+
+Mathématiquement, cette description est correcte.
+
+Pédagogiquement, elle manque l'essentiel.
+
+L'ajout de plusieurs prédicteurs change la nature de la question.
+
+Chaque coefficient devient conditionnel aux autres.
+
+La variance expliquée peut être unique ou partagée.
+
+L'ordre d'entrée peut répondre à une question théorique particulière.
+
+La colinéarité peut rendre l'attribution incertaine.
+
+Les diagnostics déterminent la stabilité de l'interprétation.
+
+La méthode devient donc un **outil de raisonnement sur des systèmes de relations**, et non simplement une équation contenant davantage de $X$.
+
+## Activité de synthèse
+
+Pour terminer ce chapitre, réalisez votre propre analyse complète dans **multreg**.
+
+Choisissez un contexte différent de celui de la réussite universitaire.
+
+Par exemple, imaginez que $Y$ représente :
+
+- la satisfaction au travail;
+- la performance professionnelle;
+- le bien-être;
+- une mesure d'engagement;
+- la consommation énergétique d'un ménage;
+- le rendement d'une entreprise;
+- ou tout autre phénomène continu pour lequel plusieurs prédicteurs sont plausibles.
+
+Attribuez une signification à chaque $X$.
+
+Définissez ensuite une véritable question de recherche.
+
+Ne commencez pas par :
+
+> Je veux faire une régression multiple.
+
+Commencez par :
+
+> Je veux savoir si...
+
+Puis utilisez la méthode parce qu'elle permet de répondre à cette question.
+
+### Votre analyse devrait répondre à ces questions
+
+**Sur les données**
+
+Que représentent $Y$ et les prédicteurs? Comment les variables sont-elles reliées entre elles? Que montre la structure génératrice?
+
+**Sur le modèle global**
+
+Quelle proportion de variance est expliquée? Le modèle apporte-t-il une information statistiquement détectable?
+
+**Sur les coefficients**
+
+Que signifie chaque coefficient conditionnel? Comment les estimations se comparent-elles aux paramètres vrais de la simulation?
+
+**Sur les contributions**
+
+Les coefficients standardisés, corrélations partielles, semi-partielles et importances relatives racontent-ils exactement la même histoire? Pourquoi?
+
+**Sur la hiérarchie**
+
+Existe-t-il une raison substantielle de faire entrer certains prédicteurs avant les autres? Que nous apprend $\Delta R^2$?
+
+**Sur la colinéarité**
+
+La variance partagée rend-elle certains coefficients difficiles à séparer?
+
+**Sur les postulats**
+
+Les résidus montrent-ils une structure susceptible de modifier l'interprétation?
+
+**Sur les observations particulières**
+
+Certains cas sont-ils atypiques, à fort levier ou influents? Ces propriétés ont-elles une conséquence réelle sur le modèle?
+
+**Sur la conclusion**
+
+Que pouvez-vous affirmer? Que ne pouvez-vous pas affirmer?
+
+Cette dernière question est probablement la plus importante.
+
+::: {.callout-warning title="Pièges classiques"}
+- Interpréter un $R^2$ substantiel comme une mesure de la part de « cause » du phénomène étudié, plutôt que comme une part de variance expliquée dans l'échantillon.
+- Transformer une association conditionnelle significative (« le temps d'étude est positivement associé à la performance ») en énoncé causal (« étudier plus cause de meilleures notes »).
+- Choisir le prédicteur au plus grand coefficient standardisé et le déclarer « le plus important », sans vérifier si les autres mesures de contribution racontent la même histoire.
+- Traiter un VIF sous le seuil usuel comme la preuve qu' « il n'existe aucune colinéarité », alors que la colinéarité est une question de degré, pas une catégorie binaire.
+- Supprimer des observations influentes en rapportant seulement qu'elles dépassaient un seuil statistique, sans documenter une raison indépendante du résultat recherché.
+:::
+
+## À retenir
+
+La régression multiple devient particulièrement utile lorsqu'un phénomène est associé à plusieurs prédicteurs eux-mêmes reliés entre eux.
+
+Dans notre exemple, une série de corrélations entre préparation académique, motivation, temps d'étude, assiduité, autorégulation et performance n'aurait pas permis de distinguer l'information propre de chaque variable de l'information qu'elle partage avec les autres.
+
+Le modèle complet permet d'estimer des relations conditionnelles :
+
+$$
+Y
+=
+\beta_0+
+\beta_1X_1+
+\cdots+
+\beta_5X_5+
+\varepsilon.
+$$
+
+Le $R^2$ décrit la variance expliquée collectivement, tandis que les coefficients, corrélations partielles, semi-partielles et mesures d'importance relative répondent à différentes questions sur la contribution des prédicteurs.
+
+La régression hiérarchique permet de poser une question supplémentaire :
+
+> Que nous apprend un nouveau bloc de variables au-delà de l'information déjà disponible?
+
+Cette question peut être particulièrement pertinente lorsque l'ordre d'entrée repose sur la temporalité de la mesure, une théorie ou une question de recherche explicite.
+
+Les diagnostics de colinéarité, de postulats et d'influence ne sont pas des formalités ajoutées après l'analyse. Ils déterminent dans quelle mesure les coefficients peuvent être interprétés avec confiance et permettent d'identifier les limites du modèle.
+
+La simulation rend enfin visible une distinction normalement inaccessible : les paramètres vrais de population ne sont pas les coefficients observés dans un échantillon. La taille d'échantillon, le bruit et les relations entre prédicteurs modifient la précision avec laquelle ces paramètres peuvent être estimés.
+
+L'apport principal de la régression multiple n'est donc pas simplement de produire davantage de coefficients. Elle permet de passer d'une question bivariée — **« X est-il relié à Y? »** — à une question véritablement multivariée :
+
+> **Quelle information chaque prédicteur apporte-t-il sur $Y$ lorsque plusieurs sources d'information pertinentes doivent être considérées simultanément?**
+
+C'est cette capacité qui fait de la régression multiple l'un des outils fondamentaux de l'analyse quantitative.
+
+## Erreurs fréquentes
+
+| Erreur fréquente | Pourquoi c'est trompeur | Ce qu'il faut faire à la place |
+|---|---|---|
+| Écrire « le modèle explique 48 % des causes de la réussite » | Le $R^2$ mesure une proportion de variance expliquée dans l'échantillon, pas une part de causalité | Écrire « le modèle explique 48 % de la variance observée de la performance » |
+| Déclarer « le temps d'étude augmente la performance » à partir d'un coefficient positif et significatif | Une association conditionnelle observationnelle ne suffit pas à établir une relation causale | Écrire « à niveaux comparables des autres prédicteurs, le temps d'étude demeure positivement associé à la performance » |
+| Conclure « tous les VIF sont sous 5, donc aucune colinéarité » | Le VIF est une mesure continue de redondance, pas un test binaire | Décrire le degré de variance partagée et ses conséquences réelles sur la précision des coefficients |
+| Rapporter « les observations dépassant 4/n ont été supprimées » sans plus de détails | Cette formulation traite un repère heuristique comme une règle mécanique de suppression | Documenter une raison indépendante du résultat (erreur vérifiée, non-appartenance à la population cible) pour toute exclusion |
+| Répondre à une question d'intervention ou de prédiction avec les seuls résultats d'une analyse explicative | Chaque type de question (associative, explicative, prédictive, causale) a ses propres exigences méthodologiques | Identifier explicitement le type de question posée avant de choisir ce que l'analyse permet d'en dire |
+
+## Quiz
+
+::: {.callout-note title="Question 1 — numérique"}
+Dans l'exemple du chapitre, le premier modèle hiérarchique (préparation académique seule) donne $R_1^2 = 0{,}25$. Le modèle complet à cinq prédicteurs donne $R_2^2 = 0{,}48$. Quel est le $\Delta R^2$ associé à l'ajout des quatre autres variables?
+
+::: {.callout-tip title="Réponse" collapse="true"}
+$\Delta R^2 = 0{,}48 - 0{,}25 = 0{,}23$, soit 23 % de variance supplémentaire expliquée par la motivation, le temps d'étude, l'assiduité et l'autorégulation, au-delà de la préparation académique.
+:::
+:::
+
+::: {.callout-note title="Question 2 — vrai ou faux"}
+Puisque les données de cet exemple sont simulées et que nous connaissons la structure génératrice exacte, il est justifié de conclure que le temps d'étude *cause* une amélioration de la performance.
+
+::: {.callout-tip title="Réponse" collapse="true"}
+**Faux.** Même si nous connaissons la structure causale de la simulation, le chapitre insiste sur le fait qu'une formulation destinée à une étude réelle doit rester prudente et s'en tenir à l'association conditionnelle. L'objectif pédagogique est justement de pratiquer un raisonnement statistique rigoureux, transférable à des données réelles où cette structure ne serait pas connue.
+:::
+:::
+
+::: {.callout-note title="Question 3 — diagnostic de scénario"}
+Un responsable pédagogique lit l'analyse et conclut : « Puisque la motivation a la plus petite corrélation semi-partielle du modèle, elle n'a manifestement aucun lien avec la réussite — inutile d'en tenir compte dans nos interventions. » Que peut-on dire de cette conclusion?
+
+::: {.callout-tip title="Réponse" collapse="true"}
+La conclusion est trop hâtive. Une faible corrélation semi-partielle signifie seulement que la motivation apporte peu d'information **strictement unique** une fois les autres prédicteurs (notamment le temps d'étude et l'assiduité, avec lesquels elle partage probablement de l'information) pris en compte — pas qu'elle est sans rapport avec la réussite. Le chapitre montre justement qu'une variable peut avoir une contribution unique modeste tout en conservant une importance relative appréciable, parce qu'une partie substantielle de son information est partagée avec d'autres prédicteurs. Écarter la motivation sur cette seule base ignorerait cette distinction entre variance unique et variance partagée.
+:::
+:::

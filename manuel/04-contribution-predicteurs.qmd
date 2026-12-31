@@ -1,0 +1,1119 @@
+# Comprendre la contribution des prédicteurs
+
+Dans une régression multiple, demander si un prédicteur est « important » semble être une question simple. En réalité, plusieurs questions différentes peuvent se cacher derrière ce mot. Un prédicteur peut présenter une forte relation brute avec $Y$, une pente conditionnelle importante, une contribution unique appréciable ou encore partager avec d'autres variables une grande partie de la variance expliquée par le modèle.
+
+Ces propriétés ne sont pas équivalentes.
+
+Le tableau du modèle complet de **multreg** fournit précisément plusieurs indicateurs afin d'éviter de réduire l'interprétation à un seul nombre : coefficient non standardisé, Beta standardisé, corrélation partielle, corrélation semi-partielle et importance relative en pourcentage. Le but de ce chapitre est de comprendre ce que chacune de ces mesures apporte et, surtout, pourquoi elles peuvent raconter des histoires différentes sans se contredire.
+
+Cette question est particulièrement importante lorsque les prédicteurs sont corrélés. Dès qu'ils partagent de l'information, attribuer la variance expliquée à une variable particulière devient moins évident. La régression multiple permet alors de distinguer certaines contributions, mais elle oblige aussi à reconnaître qu'une partie de l'information appartient au système de prédicteurs plutôt qu'à une variable isolée.
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous devriez être en mesure de :
+
+- distinguer contribution unique et contribution partagée dans la décomposition $R^2=U_1+U_2+C$;
+- interpréter une corrélation partielle et une corrélation semi-partielle, et expliquer pourquoi elles diffèrent;
+- expliquer la logique de la méthode LMG et pourquoi elle moyenne les contributions sur tous les ordres possibles;
+- distinguer effet direct vrai, effet total et importance relative pour des données simulées;
+- reconnaître pourquoi plusieurs mesures de contribution peuvent classer les prédicteurs différemment sans se contredire.
+:::
+
+## Que signifie « contribution »?
+
+Considérons le modèle
+
+$$
+Y=\beta_0+\beta_1X_1+\beta_2X_2+\cdots+\beta_pX_p+\varepsilon.
+$$
+
+Chaque prédicteur peut être décrit sous plusieurs angles.
+
+On peut demander quelle variation de $Y$ est associée à une unité de $X_j$, ce que décrit le coefficient non standardisé. On peut vouloir comparer cette pente à celles des autres prédicteurs sur une échelle commune, ce qui motive le coefficient standardisé. On peut s'intéresser à la force de la relation entre $X_j$ et $Y$ une fois les autres variables contrôlées, ce qui conduit à la corrélation partielle. On peut vouloir connaître la quantité de variance totale de $Y$ expliquée uniquement par $X_j$, ce qui conduit à la corrélation semi-partielle. Enfin, on peut chercher à répartir entre les prédicteurs toute la variance expliquée par le modèle, y compris sa partie partagée, ce qui motive l'importance relative.
+
+Ces questions sont proches, mais elles ne sont pas identiques.
+
+::: {.callout-important title="Idée centrale"}
+Il n'existe pas une seule mesure universelle d'importance. Dire qu'un prédicteur est « le plus important » n'a de sens qu'après avoir précisé le critère utilisé : une pente, une contribution unique et une part de variance expliquée ne mesurent pas exactement la même chose, et peuvent classer les prédicteurs différemment sans qu'aucune ne soit « fausse ».
+:::
+
+## Commencer par la relation brute
+
+Avant même d'ajuster la régression, l'onglet **Données** permet d'examiner les relations entre variables. La corrélation entre $X_j$ et $Y$ fournit une première mesure de leur association linéaire :
+
+$$
+r_{X_jY}.
+$$
+
+Si
+
+$$
+r_{X_1Y}=0.70,
+$$
+
+$X_1$ et $Y$ présentent une forte association linéaire positive dans l'échantillon.
+
+Cette corrélation ne tient toutefois pas compte des autres prédicteurs. Si $X_1$ est fortement relié à $X_2$, et que $X_2$ est lui-même relié à $Y$, une partie de $r_{X_1Y}$ peut refléter cette information commune.
+
+La corrélation brute répond donc à une question descriptive essentielle :
+
+> Dans quelle mesure $X_j$ et $Y$ varient-ils ensemble?
+
+Elle ne répond pas encore à la question :
+
+> Quelle information $X_j$ apporte-t-il sur $Y$ une fois les autres prédicteurs pris en compte?
+
+C'est précisément ce passage de l'association brute à la contribution conditionnelle qui justifie la régression multiple.
+
+## Une représentation simple de la variance expliquée
+
+Avec deux prédicteurs, on peut imaginer la variance expliquée de $Y$ comme composée de trois parties :
+
+$$
+R^2=U_1+U_2+C.
+$$
+
+Ici,
+
+- $U_1$ représente la variance expliquée uniquement par $X_1$;
+- $U_2$ représente la variance expliquée uniquement par $X_2$;
+- $C$ représente la variance expliquée qui est associée aux deux prédicteurs.
+
+![Décomposition conceptuelle de la variance totale de $Y$ en une part expliquée uniquement par $X_1$ ($U_1$), une part expliquée uniquement par $X_2$ ($U_2$) et une part partagée ($C$).](images/multreg-chap04-venn.png){#fig-venn width="75%"}
+
+La @fig-venn illustre cette décomposition : les deux ellipses représentent l'information que chaque prédicteur apporte sur $Y$, et leur intersection représente l'information partagée.
+
+Cette représentation est conceptuelle plutôt qu'une décomposition causale. Elle sert à comprendre pourquoi certaines mesures de contribution ne s'additionnent pas nécessairement pour donner $R^2$.
+
+Si les prédicteurs sont indépendants, la composante partagée $C$ peut être faible ou nulle. Lorsque les prédicteurs sont fortement reliés, elle peut devenir importante.
+
+Le problème de l'attribution apparaît alors : **à qui appartient $C$?**
+
+Il n'existe pas de réponse purement statistique unique. Différentes méthodes répondent à cette question selon des règles différentes.
+
+## La contribution unique
+
+La contribution unique d'un prédicteur correspond à l'amélioration du modèle qui disparaît lorsque ce prédicteur est retiré alors que tous les autres restent présents.
+
+Pour $X_j$, on peut comparer
+
+$$
+R^2_{\text{complet}}
+$$
+
+au $R^2$ du modèle contenant tous les prédicteurs sauf $X_j$ :
+
+$$
+R^2_{(-j)}.
+$$
+
+La contribution unique est alors
+
+$$
+\Delta R_j^2
+=
+R^2_{\text{complet}}-R^2_{(-j)}.
+$$
+
+Cette quantité répond à une question claire :
+
+> Combien de variance expliquée perd-on si l'on retire $X_j$ d'un modèle qui contient déjà tous les autres prédicteurs?
+
+Lorsque les prédicteurs partagent beaucoup d'information, cette contribution unique peut être petite même si $X_j$ est fortement associé à $Y$.
+
+Cela ne signifie pas nécessairement que $X_j$ est sans intérêt. Cela signifie que l'information qu'il apporte est en grande partie également disponible dans d'autres prédicteurs.
+
+## La corrélation semi-partielle
+
+La corrélation semi-partielle fournit une manière standardisée de représenter cette contribution unique.
+
+Pour étudier $X_j$, on retire de $X_j$ la variation linéaire expliquée par les autres prédicteurs. Appelons
+
+$$
+X_j^\perp
+$$
+
+la partie résiduelle de $X_j$ qui n'est pas linéairement prédite par les autres $X$.
+
+On calcule ensuite la corrélation entre cette partie unique et la variable dépendante originale :
+
+$$
+sr_j=\operatorname{cor}(X_j^\perp,Y).
+$$
+
+Le carré de cette corrélation possède une interprétation particulièrement utile :
+
+$$
+sr_j^2
+=
+R^2_{\text{complet}}-R^2_{(-j)}.
+$$
+
+Ainsi, $sr_j^2$ est la proportion de variance totale de $Y$ expliquée uniquement par $X_j$ au-delà des autres prédicteurs.
+
+## Exemple de contribution unique
+
+Supposons que le modèle complet avec quatre prédicteurs produise
+
+$$
+R^2=0.60.
+$$
+
+Lorsqu'on retire $X_2$, le $R^2$ devient
+
+$$
+R^2_{(-2)}=0.53.
+$$
+
+La contribution unique de $X_2$ est donc
+
+$$
+\Delta R_2^2=0.60-0.53=0.07.
+$$
+
+On doit alors avoir
+
+$$
+sr_2^2=0.07,
+$$
+
+et donc, en valeur absolue,
+
+$$
+|sr_2|=\sqrt{0.07}\approx0.265.
+$$
+
+On peut dire que $X_2$ explique de façon unique environ 7 % de la variance totale de $Y$ au-delà des autres prédicteurs.
+
+Cette interprétation est beaucoup plus précise que de dire simplement que $X_2$ est « important ».
+
+## Le signe de la corrélation semi-partielle
+
+Le carré $sr_j^2$ mesure une quantité de variance et ne conserve donc pas le signe. La corrélation semi-partielle elle-même, en revanche, peut être positive ou négative.
+
+Son signe indique la direction de la relation entre la partie unique de $X_j$ et $Y$.
+
+Ainsi,
+
+$$
+sr_j=-0.30
+$$
+
+et
+
+$$
+sr_j=0.30
+$$
+
+correspondent tous deux à
+
+$$
+sr_j^2=0.09,
+$$
+
+soit 9 % de variance unique, mais la direction de la relation conditionnelle est opposée.
+
+Il est donc utile d'examiner à la fois le signe de la relation et la quantité de variance unique.
+
+## La corrélation partielle
+
+La corrélation partielle contrôle également les autres prédicteurs, mais elle répond à une question différente.
+
+On retire des autres prédicteurs leur composante linéaire à la fois de $X_j$ et de $Y$. On obtient alors deux résidus :
+
+$$
+X_j^\perp
+$$
+
+et
+
+$$
+Y^\perp.
+$$
+
+La corrélation partielle est
+
+$$
+r_{Y X_j\cdot X_{-j}}
+=
+\operatorname{cor}(X_j^\perp,Y^\perp).
+$$
+
+Elle mesure donc la force de la relation entre les portions de $X_j$ et de $Y$ qui restent après contrôle des autres prédicteurs.
+
+La question devient :
+
+> Parmi la variation de $Y$ qui n'est pas déjà expliquée par les autres prédicteurs, quelle est la force de sa relation avec la partie unique de $X_j$?
+
+## Pourquoi la corrélation partielle est-elle souvent plus grande?
+
+La corrélation semi-partielle rapporte la partie unique de $X_j$ à la variance totale de $Y$. La corrélation partielle rapporte cette même information à la portion de $Y$ qui reste après contrôle des autres prédicteurs.
+
+Le dénominateur conceptuel est donc plus petit dans le second cas.
+
+Supposons que les autres prédicteurs expliquent déjà une grande partie de $Y$. Une contribution supplémentaire relativement modeste en proportion de la variance totale peut représenter une part appréciable de la variance qui restait à expliquer.
+
+C'est pourquoi on observe fréquemment
+
+$$
+|r_{\text{partiel}}|
+>
+|sr|.
+$$
+
+Les deux mesures sont correctes : elles utilisent simplement des références différentes.
+
+## Le carré de la corrélation partielle
+
+Le carré de la corrélation partielle peut être interprété comme la proportion de la variance **résiduelle** de $Y$ — après contrôle des autres prédicteurs — associée de façon unique à $X_j$.
+
+Si le modèle sans $X_j$ explique $R^2_{(-j)}$, alors la proportion de variance de $Y$ qui reste inexpliquée est
+
+$$
+1-R^2_{(-j)}.
+$$
+
+La contribution supplémentaire de $X_j$ est
+
+$$
+R^2_{\text{complet}}-R^2_{(-j)}.
+$$
+
+On peut donc écrire
+
+$$
+r_{\text{partiel},j}^2
+=
+\frac{
+R^2_{\text{complet}}-R^2_{(-j)}
+}{
+1-R^2_{(-j)}
+}.
+$$
+
+Cette formule montre clairement la différence avec $sr_j^2$.
+
+## Exemple : partiel et semi-partiel
+
+Reprenons
+
+$$
+R^2_{\text{complet}}=0.60
+$$
+
+et
+
+$$
+R^2_{(-2)}=0.53.
+$$
+
+La contribution unique de $X_2$ est
+
+$$
+sr_2^2=0.07.
+$$
+
+Mais avant l'ajout de $X_2$, la proportion de variance encore inexpliquée était
+
+$$
+1-0.53=0.47.
+$$
+
+La corrélation partielle au carré vaut donc
+
+$$
+r_{\text{partiel},2}^2
+=
+\frac{0.07}{0.47}
+\approx0.149.
+$$
+
+La corrélation partielle vaut approximativement
+
+$$
+r_{\text{partiel},2}\approx0.386
+$$
+
+en valeur absolue.
+
+Les deux conclusions sont différentes mais compatibles :
+
+- $X_2$ explique uniquement 7 % de la variance **totale** de $Y$;
+- il explique environ 14.9 % de la variance qui **restait** après contrôle des autres prédicteurs.
+
+## Le lien avec le test t
+
+Dans un modèle de régression linéaire, le test du coefficient $b_j$ et la corrélation partielle correspondante sont étroitement liés.
+
+Avec
+
+$$
+df=n-p-1,
+$$
+
+on peut exprimer la corrélation partielle à partir de la statistique $t$ :
+
+$$
+r_{\text{partiel}}
+=
+\frac{t}
+{\sqrt{t^2+df}},
+$$
+
+en conservant le signe de $t$.
+
+Cette relation montre que le test individuel du coefficient et la corrélation partielle portent sur la même information conditionnelle, mais sous deux formes différentes.
+
+La valeur de $p$ renseigne sur la compatibilité des données avec l'hypothèse $\beta_j=0$, tandis que la corrélation partielle donne une mesure standardisée de la force de la relation conditionnelle.
+
+Une mesure de grandeur et un test d'hypothèse ne jouent donc pas le même rôle.
+
+## Le coefficient non standardisé comme contribution
+
+Le coefficient non standardisé
+
+$$
+b_j
+$$
+
+reste la mesure principale lorsqu'on souhaite interpréter le changement de $Y$ dans les unités originales.
+
+Si
+
+$$
+b_j=2.4,
+$$
+
+une augmentation d'une unité de $X_j$ est associée à une variation prédite de 2.4 unités de $Y$, conditionnellement aux autres prédicteurs.
+
+Cette information peut être substantiellement beaucoup plus parlante qu'une corrélation ou un pourcentage de variance. Si $X_j$ représente des années d'études, des heures de pratique ou une mesure physique, les unités peuvent avoir une signification directe.
+
+Le coefficient non standardisé ne doit donc pas être relégué au second plan sous prétexte qu'il ne permet pas une comparaison immédiate entre prédicteurs.
+
+## Pourquoi comparer les coefficients bruts peut être trompeur
+
+Supposons
+
+$$
+b_1=0.20
+$$
+
+et
+
+$$
+b_2=2.00.
+$$
+
+On pourrait être tenté de conclure que $X_2$ a un effet dix fois plus important que $X_1$. Cette conclusion serait injustifiée sans connaître les unités des variables.
+
+Si $X_1$ varie typiquement sur une plage de 100 unités et $X_2$ sur une plage de 2 unités, une variation réaliste de $X_1$ peut être associée à un changement de $Y$ plus grand malgré son coefficient numériquement plus faible.
+
+Cette question est particulièrement pertinente dans **multreg**, puisque les prédicteurs simulés ne sont pas standardisés après leur génération et peuvent présenter des variances différentes.
+
+## Le Beta standardisé
+
+Le coefficient standardisé transforme la pente en unités d'écart-type :
+
+$$
+\beta_j^\ast
+=
+b_j\frac{s_{X_j}}{s_Y}.
+$$
+
+Il indique le changement prédit de $Y$, en écart-type, associé à une augmentation d'un écart-type de $X_j$, lorsque les autres prédicteurs sont maintenus constants.
+
+Si
+
+$$
+\beta_1^\ast=0.50
+$$
+
+et
+
+$$
+\beta_2^\ast=0.20,
+$$
+
+la pente conditionnelle standardisée de $X_1$ est plus grande dans cet échantillon.
+
+Cette standardisation facilite les comparaisons lorsque les variables sont mesurées sur des échelles différentes.
+
+## Pourquoi le plus grand Beta n'est-il pas nécessairement « le plus important »?
+
+Le Beta reste une pente conditionnelle. Il dépend donc de la structure de covariance entre les prédicteurs.
+
+Lorsque deux prédicteurs sont fortement corrélés, chacun est évalué après contrôle de l'autre. Une grande partie de leur information commune peut ainsi ne pas apparaître pleinement dans leurs Betas individuels.
+
+Supposons que $X_1$ et $X_2$ soient deux mesures très proches d'un même construit et qu'elles soient toutes deux fortement associées à $Y$. Chacune peut être très utile pour prédire $Y$ prise isolément, mais leur présence simultanée rend difficile l'attribution de leur information commune à l'une plutôt qu'à l'autre.
+
+Les Betas peuvent alors devenir plus petits ou instables sans que l'information portée par le couple de variables ait disparu.
+
+Ainsi, le Beta répond bien à la question de la pente conditionnelle standardisée, mais pas à toutes les questions relatives à l'importance.
+
+## Le problème de la variance partagée
+
+Revenons à
+
+$$
+R^2=U_1+U_2+C.
+$$
+
+Les contributions uniques $U_1$ et $U_2$ sont bien définies par la perte de $R^2$ lorsqu'on retire chaque variable du modèle complet.
+
+La composante $C$, en revanche, est commune.
+
+Si l'on attribue entièrement $C$ à $X_1$, on favorise $X_1$. Si on l'attribue entièrement à $X_2$, on favorise $X_2$. Si on la partage également, on impose une règle qui peut être arbitraire lorsque les prédicteurs ne jouent pas des rôles symétriques.
+
+Avec davantage de prédicteurs, la situation devient encore plus complexe : certaines composantes peuvent être partagées par deux, trois ou plusieurs variables.
+
+L'importance relative cherche à traiter systématiquement ce problème d'attribution.
+
+## La logique de l'importance relative LMG
+
+La méthode LMG tire son nom de Lindeman, Merenda et Gold [@lindeman1980]. Son principe consiste à examiner l'augmentation de $R^2$ produite par un prédicteur dans **tous les ordres possibles d'entrée**, puis à en prendre la moyenne.
+
+Avec deux prédicteurs $X_1$ et $X_2$, il existe deux ordres :
+
+$$
+X_1\rightarrow X_2
+$$
+
+et
+
+$$
+X_2\rightarrow X_1.
+$$
+
+Dans le premier ordre, la contribution séquentielle de $X_1$ est
+
+$$
+R^2(X_1),
+$$
+
+et celle de $X_2$ est
+
+$$
+R^2(X_1,X_2)-R^2(X_1).
+$$
+
+Dans le second ordre, la contribution de $X_2$ est
+
+$$
+R^2(X_2),
+$$
+
+et celle de $X_1$ est
+
+$$
+R^2(X_1,X_2)-R^2(X_2).
+$$
+
+La méthode LMG attribue à chaque prédicteur la moyenne de ses contributions dans ces positions.
+
+Pour $X_1$ :
+
+$$
+LMG_1
+=
+\frac{1}{2}
+\left[
+R^2(X_1)
++
+R^2(X_1,X_2)-R^2(X_2)
+\right].
+$$
+
+Une expression analogue s'applique à $X_2$.
+
+## Pourquoi moyenner les ordres?
+
+Lorsqu'un prédicteur entre tôt dans une séquence, il peut recevoir une partie de la variance qu'il partage avec des variables qui ne sont pas encore dans le modèle. Lorsqu'il entre tard, cette variance commune a déjà été partiellement captée par les variables précédentes.
+
+Aucune position particulière n'est intrinsèquement privilégiée si l'objectif est simplement de mesurer l'importance relative sans imposer d'ordre théorique.
+
+En moyennant les contributions sur les ordres possibles, LMG neutralise le privilège arbitraire associé à une seule séquence.
+
+Cette logique est très différente de celle d'une régression hiérarchique où l'ordre est choisi intentionnellement pour répondre à une question analytique précise. Le chapitre suivant reviendra sur cette distinction.
+
+## Avec plus de deux prédicteurs
+
+Avec $p$ prédicteurs, le nombre d'ordres possibles est
+
+$$
+p!.
+$$
+
+Pour trois prédicteurs, il existe
+
+$$
+3!=6
+$$
+
+ordres. Pour cinq prédicteurs,
+
+$$
+5!=120.
+$$
+
+L'idée reste cependant la même : pour chaque prédicteur, on examine l'amélioration de $R^2$ qu'il apporte lorsqu'il est ajouté après différents sous-ensembles de variables, puis on moyenne ces améliorations selon la règle LMG.
+
+Une formulation générale est
+
+$$
+LMG_j
+=
+\frac{1}{p!}
+\sum_{\pi}
+\Delta R^2_j(\pi),
+$$
+
+où $\pi$ représente un ordre possible des prédicteurs et $\Delta R^2_j(\pi)$ l'augmentation de $R^2$ associée à l'entrée de $X_j$ dans cet ordre.
+
+L'utilisateur de **multreg** n'a évidemment pas à effectuer ces calculs manuellement. L'intérêt pédagogique est de comprendre ce que signifie le pourcentage affiché.
+
+## Une propriété utile de LMG
+
+Les contributions LMG s'additionnent au $R^2$ du modèle :
+
+$$
+\sum_{j=1}^{p}LMG_j=R^2.
+$$
+
+La méthode produit donc une véritable décomposition de la variance expliquée.
+
+Si les résultats sont exprimés en pourcentage relatif, les pourcentages s'additionnent à 100 % :
+
+$$
+\sum_{j=1}^{p}I_j=100\%.
+$$
+
+Cette propriété distingue l'importance relative des contributions uniques. Les $sr_j^2$ ne s'additionnent généralement pas à $R^2$ lorsque les prédicteurs partagent de la variance, puisqu'ils excluent précisément cette variance commune.
+
+## Exemple : contribution unique et importance relative
+
+Supposons un modèle à deux prédicteurs avec
+
+$$
+R^2=0.50.
+$$
+
+Imaginons que
+
+$$
+R^2(X_1)=0.40
+$$
+
+et
+
+$$
+R^2(X_2)=0.35.
+$$
+
+La contribution unique de $X_1$ lorsqu'il entre après $X_2$ est
+
+$$
+0.50-0.35=0.15.
+$$
+
+La contribution unique de $X_2$ lorsqu'il entre après $X_1$ est
+
+$$
+0.50-0.40=0.10.
+$$
+
+Les contributions uniques totalisent donc seulement
+
+$$
+0.15+0.10=0.25.
+$$
+
+Or le modèle explique 0.50 de la variance. Les 0.25 restants correspondent ici à une composante partagée.
+
+Pour LMG,
+
+$$
+LMG_1
+=
+\frac{0.40+0.15}{2}
+=
+0.275,
+$$
+
+et
+
+$$
+LMG_2
+=
+\frac{0.35+0.10}{2}
+=
+0.225.
+$$
+
+On retrouve bien
+
+$$
+0.275+0.225=0.50.
+$$
+
+En pourcentage de la variance expliquée,
+
+$$
+I_1=\frac{0.275}{0.50}\times100=55\%,
+$$
+
+et
+
+$$
+I_2=\frac{0.225}{0.50}\times100=45\%.
+$$
+
+La méthode a donc réparti entre les deux prédicteurs la variance qu'ils expliquaient en commun.
+
+## Ce que signifie le pourcentage d'importance relative dans multreg
+
+Si **multreg** indique une importance relative de 55 % pour $X_1$, cela signifie que, selon la décomposition LMG, $X_1$ reçoit 55 % de la variance expliquée par le modèle.
+
+Si le modèle possède
+
+$$
+R^2=0.50,
+$$
+
+cela correspond à
+
+$$
+0.55\times0.50=0.275
+$$
+
+de la variance totale de $Y$.
+
+Il faut donc distinguer :
+
+$$
+55\%
+$$
+
+de la **variance expliquée par le modèle**
+
+et
+
+$$
+27.5\%
+$$
+
+de la **variance totale de $Y$**.
+
+Cette nuance évite une interprétation fréquente mais incorrecte des pourcentages d'importance relative.
+
+## Importance relative et causalité
+
+Une décomposition de $R^2$ ne constitue pas une décomposition causale.
+
+Si LMG attribue 40 % de la variance expliquée à $X_1$, cela ne signifie pas que $X_1$ « cause 40 % de $Y$ » ni qu'une intervention sur $X_1$ produirait une modification proportionnelle de la variable dépendante.
+
+L'importance relative décrit la contribution d'un prédicteur à la performance explicative du modèle dans une structure statistique donnée.
+
+Cette distinction est particulièrement importante lorsque les prédicteurs sont fortement corrélés ou lorsque plusieurs variables représentent des manifestations proches d'un même phénomène.
+
+## Un prédicteur peut être important sans contribution unique élevée
+
+Supposons que deux variables mesurent presque le même phénomène. Chacune peut être fortement associée à $Y$, mais une fois l'une présente dans le modèle, l'autre ajoute très peu d'information nouvelle.
+
+Leurs corrélations semi-partielles peuvent donc être faibles.
+
+Pourtant, supprimer **les deux** du modèle pourrait faire chuter fortement le $R^2.
+
+Il serait alors trompeur de conclure que les deux variables sont sans importance simplement parce que chacune possède peu de variance unique.
+
+Elles peuvent constituer un ensemble de prédicteurs redondants mais collectivement très informatifs.
+
+Cette situation montre pourquoi l'importance d'une variable ne doit pas être évaluée uniquement par ce qu'elle apporte après tous les autres prédicteurs.
+
+## Un prédicteur peut avoir une grande contribution unique mais une corrélation brute modeste
+
+La situation inverse est également possible.
+
+Un prédicteur peut avoir une corrélation brute relativement modeste avec $Y$, mais contenir une composante unique qui devient très informative une fois qu'une autre source de variation est contrôlée.
+
+Cette configuration est souvent associée à des phénomènes de suppression statistique.
+
+Par exemple, une variable $X_2$ peut retirer de $X_1$ une composante qui n'est pas reliée à $Y$. La relation conditionnelle de $X_1$ avec $Y$ devient alors plus nette que sa relation brute.
+
+Ainsi,
+
+$$
+|r_{X_1Y}|
+<
+|r_{\text{partiel}}|
+$$
+
+est parfaitement possible.
+
+Ce résultat ne doit pas être traité comme une incohérence. Il signale une structure multivariée qu'il faut comprendre.
+
+## Les changements de signe
+
+Dans certaines configurations, un coefficient peut même avoir un signe différent de la corrélation brute :
+
+$$
+r_{X_jY}>0
+$$
+
+mais
+
+$$
+b_j<0.
+$$
+
+Ce type de résultat mérite une attention particulière. Il indique que la relation conditionnelle n'est pas de même direction que l'association marginale.
+
+Plusieurs structures de covariance peuvent produire ce phénomène. Il serait imprudent de lui attribuer automatiquement une explication causale particulière.
+
+La première démarche consiste à examiner les relations entre prédicteurs, les coefficients, les mesures de contribution et les diagnostics de colinéarité. Ensuite seulement, la théorie du domaine peut guider l'interprétation substantielle.
+
+::: {.callout-warning title="Ne pas inventer une histoire causale après coup"}
+Un changement de signe, une suppression ou une forte diminution de coefficient peut être statistiquement intéressant. Il ne faut pas choisir après coup une histoire de médiation, de confusion ou de causalité uniquement parce qu'elle semble compatible avec les coefficients observés.
+:::
+
+## Les données simulées comme laboratoire de la variance partagée
+
+Le générateur de **multreg** permet d'étudier ces phénomènes de façon particulièrement claire.
+
+En augmentant l'amplitude des relations entre les variables indépendantes, on peut produire des prédicteurs qui partagent davantage d'information. Les effets directs sur $Y$ peuvent cependant rester inchangés.
+
+On peut alors comparer deux scénarios conceptuels :
+
+### Prédicteurs faiblement reliés
+
+Lorsque les $X$ sont peu corrélés, leurs relations brutes et conditionnelles ont tendance à être plus proches. La contribution unique de chaque prédicteur représente une grande partie de sa contribution totale au modèle.
+
+Les Betas, les corrélations semi-partielles et l'importance relative peuvent alors donner des classements assez semblables.
+
+### Prédicteurs fortement reliés
+
+Lorsque les $X$ partagent beaucoup de variance, les relations brutes peuvent devenir très différentes des relations conditionnelles. Les contributions uniques peuvent diminuer, tandis que l'importance relative continue de répartir la variance expliquée commune.
+
+Les différents indicateurs peuvent alors produire des classements distincts.
+
+C'est précisément dans cette seconde situation que la notion de « prédicteur le plus important » doit être utilisée avec prudence.
+
+## Paramètre vrai et importance observée
+
+Avec les données simulées, il faut distinguer une autre paire de notions : **effet direct vrai** et **importance statistique observée**.
+
+Supposons que le générateur utilise
+
+$$
+\beta_1=0.50
+$$
+
+et
+
+$$
+\beta_2=0.50.
+$$
+
+Ces deux prédicteurs possèdent le même effet direct non standardisé sur $Y$.
+
+Cela ne garantit pas qu'ils auront :
+
+- le même Beta standardisé;
+- la même corrélation avec $Y$;
+- la même corrélation semi-partielle;
+- la même importance relative.
+
+Pourquoi? Parce que leurs variances peuvent différer et qu'ils peuvent occuper des positions différentes dans la structure entre prédicteurs.
+
+Un effet direct est une propriété de l'équation génératrice. L'importance statistique dépend également de la distribution des variables et de leur structure de covariance.
+
+## Effet direct, effet total et importance relative
+
+Ces trois notions doivent être soigneusement séparées.
+
+L'**effet direct** est le coefficient du chemin direct entre un prédicteur et $Y$ dans le générateur.
+
+L'**effet total** ajoute à cet effet direct les effets transmis par les chemins indirects connus du DAG.
+
+L'**importance relative** répartit le $R^2$ du modèle de régression entre les prédicteurs en fonction de leur contribution statistique à la variance expliquée.
+
+Ces trois quantités peuvent donc produire des classements différents.
+
+Un prédicteur ayant un effet direct modeste peut posséder un effet total important s'il agit fortement par plusieurs chemins indirects. Il peut aussi présenter une importance relative élevée s'il est fortement associé à une partie de la variance de $Y$ captée par le modèle.
+
+Aucune de ces mesures ne doit être substituée automatiquement à une autre.
+
+## Pourquoi la structure génératrice aide à comprendre sans être déduite du modèle
+
+Avec les données simulées, le sous-onglet **Structure** permet de regarder le DAG et de comprendre pourquoi certaines variables partagent de l'information.
+
+Par exemple, si
+
+$$
+X_1\longrightarrow X_2
+$$
+
+et que les deux influencent $Y$, on peut comprendre pourquoi une partie de leur information prédictive est commune.
+
+Mais cette explication est disponible parce que le DAG est **connu avant l'analyse**.
+
+Si l'on observait seulement la matrice de corrélations et le tableau de régression, on pourrait constater que $X_1$ et $X_2$ partagent de l'information pertinente pour $Y$, mais on ne pourrait pas reconstruire avec certitude la direction
+
+$$
+X_1\longrightarrow X_2.
+$$
+
+La simulation permet donc d'apprendre comment une structure connue se manifeste dans les statistiques, sans prétendre que ces statistiques suffisent à découvrir la structure dans des données réelles.
+
+## Contribution et colinéarité
+
+Une forte variance partagée n'est pas seulement une question d'interprétation de l'importance. Elle peut aussi affecter la précision des coefficients.
+
+Lorsque plusieurs prédicteurs sont fortement reliés, le modèle dispose de moins d'information permettant de distinguer leurs contributions conditionnelles. Les erreurs-types peuvent augmenter et les coefficients devenir plus sensibles aux particularités de l'échantillon.
+
+Ainsi, un prédicteur peut avoir une forte relation avec $Y$ mais un coefficient individuel imprécis parce que d'autres variables contiennent presque la même information.
+
+Cette question sera étudiée en détail dans le chapitre sur la colinéarité. Pour l'instant, il faut retenir que **variance partagée et incertitude des coefficients sont étroitement liées**.
+
+## Contribution et ordre d'entrée
+
+Une autre façon d'étudier la contribution consiste à ajouter les prédicteurs successivement et à observer l'augmentation de $R^2$ :
+
+$$
+\Delta R^2.
+$$
+
+Cette logique est au cœur de la régression hiérarchique disponible dans **multreg**.
+
+Mais contrairement à LMG, qui moyenne les contributions sur les ordres possibles, la régression hiérarchique choisit **un ordre particulier**.
+
+Si $X_1$ entre avant $X_2$, il peut recevoir une partie de leur variance partagée. Si l'ordre est inversé, l'attribution séquentielle change.
+
+Cette propriété n'est pas un défaut : elle est précisément ce qui rend la régression hiérarchique utile lorsqu'un ordre possède une justification analytique.
+
+Elle devient problématique seulement si l'on traite cet ordre comme s'il révélait automatiquement une séquence causale.
+
+## LMG et régression hiérarchique répondent à des questions différentes
+
+On peut résumer la distinction ainsi.
+
+L'importance relative LMG demande :
+
+> Quelle part de la variance expliquée peut être attribuée à chaque prédicteur si l'on ne privilégie pas un ordre unique et que l'on tient compte de ses différentes positions possibles?
+
+La régression hiérarchique demande plutôt :
+
+> Combien d'information supplémentaire ce prédicteur ou ce bloc apporte-t-il après les variables qui ont été placées avant lui?
+
+Ces deux questions sont légitimes.
+
+Elles ne doivent simplement pas être confondues.
+
+Le prochain chapitre sera consacré à cette logique séquentielle et à l'évolution des coefficients lorsque l'ordre d'entrée est modifié.
+
+## Une stratégie de lecture du tableau de multreg
+
+Lorsque le tableau du modèle complet contient plusieurs indicateurs, une lecture organisée évite de chercher immédiatement « le gagnant ».
+
+![Table des coefficients de l'onglet **Analyse > Modèle Complet**, avec les colonnes Beta, corrélation partielle, corrélation semi-partielle et importance relative utiles à la lecture par contribution (voir aussi @fig-coefficients-complet au chapitre précédent).](images/multreg-chap03-coefficients.png){#fig-coefficients-contribution width="95%"}
+
+La @fig-coefficients-contribution reprend le même tableau que celui du chapitre précédent, mais l'attention porte maintenant sur les quatre colonnes utilisées pour situer la contribution de chaque prédicteur : Beta, corrélation partielle, corrélation semi-partielle et importance relative.
+
+### Commencer par le coefficient non standardisé
+
+Demandez-vous ce que signifie une augmentation d'une unité du prédicteur dans les unités de $Y$. Cette interprétation conserve le lien le plus direct avec le phénomène étudié.
+
+### Examiner le Beta standardisé
+
+Utilisez-le pour comparer les pentes conditionnelles sur une échelle commune, particulièrement lorsque les dispersions des prédicteurs diffèrent.
+
+### Examiner la corrélation partielle
+
+Elle indique la force de la relation entre le prédicteur et la partie de $Y$ qui reste après contrôle des autres variables.
+
+### Examiner la corrélation semi-partielle
+
+Son carré indique la proportion de variance totale de $Y$ qui est uniquement associée au prédicteur au-delà des autres.
+
+### Examiner l'importance relative
+
+Elle replace le prédicteur dans la répartition de l'ensemble du $R^2$, y compris la variance partagée.
+
+L'objectif final n'est pas que toutes les mesures produisent le même classement. Leur divergence peut précisément révéler une structure intéressante de variance partagée.
+
+## Exemple intégré
+
+Considérons trois prédicteurs $X_1$, $X_2$ et $X_3$.
+
+Supposons que le modèle complet donne
+
+$$
+R^2=0.64.
+$$
+
+Imaginons les résultats suivants :
+
+| Prédicteur | Beta | Partiel | Semi-partiel | Importance relative |
+|---|---:|---:|---:|---:|
+| $X_1$ | 0.36 | 0.34 | 0.20 | 39 % |
+| $X_2$ | 0.31 | 0.29 | 0.17 | 35 % |
+| $X_3$ | 0.28 | 0.40 | 0.25 | 26 % |
+
+À première vue, $X_1$ possède le Beta le plus élevé. On pourrait donc être tenté de le déclarer « le plus important ».
+
+Pourtant, $X_3$ possède la corrélation partielle la plus élevée et la plus grande corrélation semi-partielle. Sa contribution unique est
+
+$$
+0.25^2=0.0625,
+$$
+
+soit 6.25 % de la variance totale de $Y$.
+
+Pour $X_1$, la contribution unique est seulement
+
+$$
+0.20^2=0.04,
+$$
+
+soit 4 %.
+
+Pourquoi l'importance relative de $X_1$ reste-t-elle pourtant plus élevée? Une explication statistique plausible est qu'une part importante de l'information de $X_1$ est partagée avec d'autres prédicteurs. LMG lui attribue une portion de cette variance commune, tandis que la corrélation semi-partielle ne compte que ce qui lui est exclusivement propre.
+
+Ce tableau ne contient donc pas des résultats contradictoires. Il montre plusieurs dimensions de la contribution.
+
+## Une activité dans multreg
+
+Générez d'abord des données avec trois ou quatre prédicteurs et une amplitude relativement faible des relations entre variables indépendantes. Conservez des effets directs non nuls sur $Y$.
+
+Dans **Analyse**, ajustez le modèle complet et notez pour chaque prédicteur :
+
+- son coefficient non standardisé;
+- son Beta;
+- sa corrélation partielle;
+- sa corrélation semi-partielle;
+- son importance relative.
+
+Examinez également les relations entre variables dans l'onglet **Données**.
+
+Générez ensuite un scénario où les relations entre les prédicteurs sont plus fortes, tout en conservant une logique comparable pour les effets directs.
+
+Comparez les résultats.
+
+Les corrélations brutes et les coefficients conditionnels divergent-ils davantage? Les corrélations semi-partielles deviennent-elles plus faibles pour certains prédicteurs? L'importance relative demeure-t-elle substantielle malgré une faible contribution unique? Les classements obtenus à partir du Beta et de l'importance relative sont-ils identiques?
+
+L'intérêt de l'exercice est de constater que l'augmentation de la variance partagée rend la notion de contribution individuelle plus complexe.
+
+## Une seconde activité : comparer vérité génératrice et importance statistique
+
+Avec des données simulées, choisissez plusieurs prédicteurs et examinez le tableau des effets vrais dans **Données > Statistiques descriptives > Structure**.
+
+Classez d'abord les variables selon leur effet direct vrai sur $Y$.
+
+Classez-les ensuite selon :
+
+- leur corrélation brute avec $Y$;
+- leur Beta dans le modèle complet;
+- leur corrélation semi-partielle;
+- leur importance relative.
+
+Les classements sont-ils identiques?
+
+S'ils diffèrent, examinez le DAG générateur. Une variable possède-t-elle plusieurs chemins indirects? Certaines variables ont-elles des variances différentes? Certains prédicteurs partagent-ils fortement de l'information?
+
+Cette comparaison permet de comprendre une idée centrale : **la grandeur d'un paramètre direct n'est qu'un aspect du rôle statistique d'un prédicteur dans un système multivarié**.
+
+## Ce qu'il faut éviter dans l'interprétation
+
+Plusieurs raccourcis sont particulièrement trompeurs.
+
+Il faut éviter de conclure que le plus grand coefficient non standardisé correspond nécessairement au prédicteur le plus important, puisque les unités peuvent différer.
+
+Il faut également éviter de considérer automatiquement le plus grand Beta comme une mesure définitive de l'importance, surtout lorsque les prédicteurs sont corrélés.
+
+Une faible corrélation semi-partielle ne signifie pas nécessairement qu'une variable est inutile : elle peut partager une grande partie de son information avec d'autres prédicteurs.
+
+Une importance relative élevée ne signifie pas que le prédicteur possède un effet causal important.
+
+Enfin, des changements entre relation brute et relation conditionnelle ne permettent pas à eux seuls d'identifier une médiation, une confusion ou un autre mécanisme causal.
+
+## Contribution statistique et choix théorique
+
+La statistique peut décrire comment l'information est distribuée dans un ensemble de prédicteurs. Elle ne décide pas quelles variables sont scientifiquement importantes.
+
+Une variable peut être théoriquement essentielle même si sa contribution unique est faible, par exemple parce qu'elle doit être contrôlée pour répondre correctement à la question de recherche. Une autre peut améliorer fortement la prédiction sans occuper une place centrale dans l'explication théorique du phénomène.
+
+Le choix des prédicteurs ne devrait donc pas être dicté uniquement par un classement automatique de leur importance.
+
+La théorie détermine la question. Le modèle statistique aide ensuite à quantifier les relations pertinentes pour cette question.
+
+## De la contribution simultanée à la contribution séquentielle
+
+Le modèle complet traite tous les prédicteurs comme présents simultanément. Les corrélations semi-partielles permettent de demander ce que chacun apporte au-delà de tous les autres, tandis que LMG répartit le $R^2$ sans privilégier un ordre particulier.
+
+Mais certaines questions de recherche sont explicitement séquentielles.
+
+On peut vouloir savoir si un ensemble de variables ajoute de l'information après le contrôle de variables déjà établies. On peut vouloir entrer d'abord des caractéristiques de base, puis vérifier si un nouveau prédicteur améliore le modèle. On peut aussi vouloir observer comment les coefficients changent lorsqu'on ajoute progressivement des variables.
+
+C'est la logique de la **régression hiérarchique**.
+
+Dans **multreg**, l'ordre des prédicteurs peut être modifié par glisser-déposer, et l'application présente le $R^2$, le $R^2$ ajusté, le $\Delta R^2$, le test $F$ de changement, les coefficients de chaque modèle et leur évolution graphique.
+
+Le chapitre suivant montrera comment interpréter ces changements sans transformer l'ordre analytique en structure causale.
+
+::: {.callout-warning title="Pièges classiques"}
+- Déclarer un prédicteur « le plus important » à partir d'une seule mesure (le plus grand Beta, la plus grande corrélation brute) sans préciser le critère utilisé.
+- Conclure qu'une faible corrélation semi-partielle signifie qu'un prédicteur est inutile, alors qu'il peut partager une information redondante mais collectivement informative avec un autre prédicteur.
+- Additionner les corrélations semi-partielles au carré en s'attendant à retrouver le $R^2$ du modèle, alors qu'elles excluent précisément la variance partagée.
+- Confondre effet direct vrai, effet total et importance relative pour des données simulées — ce sont trois quantités distinctes qui peuvent classer les prédicteurs différemment.
+- Interpréter un changement de signe ou une forte diminution de coefficient en inventant après coup une histoire de médiation ou de confusion, sans appui théorique indépendant.
+:::
+
+## À retenir
+
+La contribution d'un prédicteur en régression multiple ne peut pas être résumée par une seule mesure.
+
+La corrélation brute décrit l'association entre $X_j$ et $Y$ sans contrôle des autres variables. Le coefficient non standardisé décrit une pente conditionnelle dans les unités originales, tandis que le Beta exprime cette pente en unités standardisées.
+
+La corrélation partielle mesure la force de la relation entre les portions de $X_j$ et de $Y$ qui restent après contrôle des autres prédicteurs. La corrélation semi-partielle rapporte plutôt la partie unique de $X_j$ à la variance totale de $Y$; son carré correspond à la perte de $R^2$ lorsque le prédicteur est retiré du modèle complet.
+
+Lorsque les prédicteurs sont corrélés, une partie de la variance expliquée est partagée. Les contributions uniques ne s'additionnent donc généralement pas au $R^2$.
+
+L'importance relative LMG traite cette variance partagée en moyennant les augmentations de $R^2$ d'un prédicteur sur les différents ordres d'entrée possibles. Les contributions LMG s'additionnent au $R^2$ et peuvent être exprimées en pourcentage de la variance expliquée.
+
+Un effet direct vrai du générateur, un effet total, une pente standardisée, une contribution unique et une importance relative sont des concepts différents. Le fait qu'ils ne classent pas toujours les prédicteurs dans le même ordre n'est pas un problème : cette divergence révèle souvent la structure de variance partagée.
+
+Enfin, aucune de ces mesures ne transforme automatiquement une association en relation causale. Elles décrivent la contribution statistique des variables dans le modèle considéré. La prochaine étape consistera à étudier ce qui se produit lorsqu'on impose volontairement un **ordre d'entrée** aux prédicteurs dans une régression hiérarchique.
+
+## Erreurs fréquentes
+
+| Erreur fréquente | Pourquoi c'est trompeur | Ce qu'il faut faire à la place |
+|---|---|---|
+| Déclarer un prédicteur « le plus important » sans préciser la mesure utilisée | Beta, corrélation partielle, corrélation semi-partielle et importance relative répondent à des questions différentes | Préciser explicitement le critère (pente conditionnelle, contribution unique, part du $R^2$) avant de comparer les prédicteurs |
+| Additionner les $sr_j^2$ pour retrouver le $R^2$ du modèle | Les corrélations semi-partielles excluent la variance partagée entre prédicteurs; elles ne s'additionnent donc pas au $R^2$ en général | Utiliser l'importance relative (LMG) lorsqu'une décomposition additive du $R^2$ est recherchée |
+| Conclure qu'un prédicteur à faible corrélation semi-partielle est sans intérêt | Une faible contribution unique peut refléter une forte redondance avec un autre prédicteur, et non une absence d'information pertinente | Examiner ce qui se passe si l'on retire **les deux** prédicteurs redondants, pas seulement un à la fois |
+| Comparer, pour des données simulées, un effet direct vrai à une importance relative observée en s'attendant à un classement identique | L'effet direct est une propriété de l'équation génératrice; l'importance relative dépend en plus des variances et de la structure de covariance | Traiter effet direct, effet total et importance relative comme trois quantités distinctes, chacune répondant à sa propre question |
+| Inventer une explication causale (médiation, confusion) pour un changement de signe ou de grandeur observé après coup | Plusieurs structures de covariance différentes peuvent produire le même symptôme statistique | Réserver l'interprétation causale à une théorie établie indépendamment de l'observation du changement |
+
+## Quiz
+
+::: {.callout-note title="Question 1 — numérique"}
+Un modèle complet à deux prédicteurs affiche $R^2_{\text{complet}} = 0{,}55$. Le modèle sans $X_1$ affiche $R^2_{(-1)} = 0{,}46$. Quelle est la contribution unique de $X_1$ (soit $sr_1^2$), et quel pourcentage de la variance totale de $Y$ cela représente-t-il?
+
+::: {.callout-tip title="Réponse" collapse="true"}
+$sr_1^2 = 0{,}55 - 0{,}46 = 0{,}09$, soit 9 % de la variance totale de $Y$ expliquée uniquement par $X_1$, au-delà de l'autre prédicteur.
+:::
+:::
+
+::: {.callout-note title="Question 2 — vrai ou faux"}
+Les pourcentages d'importance relative (LMG) de tous les prédicteurs d'un modèle s'additionnent toujours à 100 % de la variance **totale** de $Y$.
+
+::: {.callout-tip title="Réponse" collapse="true"}
+**Faux.** Les pourcentages LMG s'additionnent à 100 % de la variance **expliquée par le modèle** ($R^2$), pas de la variance totale de $Y$. Si $R^2 = 0{,}50$, un prédicteur recevant 55 % de l'importance relative explique en fait $0{,}55 \times 0{,}50 = 0{,}275$, soit 27,5 % de la variance totale de $Y$.
+:::
+:::
+
+::: {.callout-note title="Question 3 — diagnostic de scénario"}
+Dans un tableau de résultats, $X_1$ possède le Beta standardisé le plus élevé du modèle, mais sa corrélation semi-partielle est faible. Un analyste conclut que le tableau est incohérent : « si $X_1$ a la pente la plus forte, sa contribution unique devrait aussi être la plus grande. » Que peut-on dire de cette conclusion?
+
+::: {.callout-tip title="Réponse" collapse="true"}
+Le tableau n'est pas incohérent : le Beta et la corrélation semi-partielle répondent à des questions différentes. Le Beta décrit la pente conditionnelle standardisée de $X_1$ sur $Y$, une fois les autres prédicteurs contrôlés. La corrélation semi-partielle décrit plutôt la part de variance totale de $Y$ que $X_1$ explique de façon exclusive, au-delà des autres prédicteurs. Un Beta élevé accompagné d'une faible contribution unique suggère typiquement que $X_1$ partage une grande partie de son information avec un ou plusieurs autres prédicteurs du modèle — une situation informative, pas une erreur de calcul.
+:::
+:::

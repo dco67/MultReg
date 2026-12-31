@@ -1,0 +1,1079 @@
+# Régression hiérarchique et ordre d'entrée des prédicteurs
+
+Le modèle complet répond à une question simultanée : quelle est la relation de chaque prédicteur avec $Y$ lorsque tous les autres prédicteurs retenus sont présents dans le modèle? La régression hiérarchique introduit une autre perspective. Elle construit une série de modèles emboîtés en ajoutant progressivement des prédicteurs et demande ce que chaque ajout apporte au-delà de ce qui était déjà inclus.
+
+Dans **multreg**, cette logique peut être explorée directement dans l'onglet **Analyse**. L'ordre des prédicteurs peut être modifié par glisser-déposer, puis l'application présente pour chaque étape le $R^2$, le $R^2$ ajusté, le $\Delta R^2$, le test $F$ de changement et sa valeur de $p$. Les coefficients sont également disponibles pour chacun des modèles successifs, et un graphique permet de suivre leur évolution selon l'ordre d'entrée.
+
+Cette fonctionnalité est particulièrement utile pour comprendre la variance partagée. Elle montre pourquoi l'apport d'un prédicteur dépend de ce qui se trouve déjà dans le modèle et pourquoi un coefficient peut changer lorsqu'une nouvelle variable est ajoutée.
+
+Elle exige cependant une règle d'interprétation essentielle : **un ordre d'entrée est un ordre analytique, pas une structure causale**. Faire entrer $X_2$ avant $X_5$ ne signifie pas que $X_2$ cause $X_5$, ni que $X_5$ médie nécessairement la relation entre $X_2$ et $Y$.
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous devriez être en mesure de :
+
+- construire une séquence de modèles emboîtés et interpréter le $\Delta R^2$ à chaque étape;
+- expliquer pourquoi l'attribution séquentielle de la variance dépend de l'ordre, alors que le modèle final n'en dépend pas;
+- distinguer un ordre théoriquement motivé d'un ordre exploratoire, et éviter de choisir un ordre pour maximiser un résultat;
+- interpréter l'évolution des coefficients au fil des étapes sans transformer un changement observé en explication causale;
+- expliquer pourquoi la méthode LMG et la régression hiérarchique répondent à des questions différentes.
+:::
+
+::: {.callout-important title="Idée centrale"}
+Un ordre d'entrée est un **ordre analytique**, pas une structure causale. Que $X_2$ entre avant $X_5$ ne signifie ni que $X_2$ cause $X_5$, ni que $X_5$ médie la relation entre $X_2$ et $Y$ — cela signifie seulement que l'analyste a choisi de conditionner sur les variables dans cet ordre.
+:::
+
+## Qu'est-ce qu'une régression hiérarchique?
+
+Une régression hiérarchique est une suite de modèles emboîtés. Supposons que l'on dispose de trois prédicteurs et que l'ordre choisi soit
+
+$$
+X_1,\quad X_2,\quad X_3.
+$$
+
+Le premier modèle est
+
+$$
+M_1:\quad
+Y=\beta_0+\beta_1X_1+\varepsilon.
+$$
+
+Le deuxième ajoute $X_2$ :
+
+$$
+M_2:\quad
+Y=\beta_0+\beta_1X_1+\beta_2X_2+\varepsilon.
+$$
+
+Le troisième ajoute $X_3$ :
+
+$$
+M_3:\quad
+Y=\beta_0+\beta_1X_1+\beta_2X_2+\beta_3X_3+\varepsilon.
+$$
+
+Ces modèles sont **emboîtés** parce que chaque modèle contient tous les termes du modèle précédent et y ajoute de l'information.
+
+La question principale n'est donc plus seulement de savoir si $X_3$ est associé à $Y$, mais plutôt :
+
+> $X_3$ améliore-t-il le modèle après que $X_1$ et $X_2$ ont déjà été pris en compte?
+
+C'est une question conditionnelle et séquentielle.
+
+![Zone **Ordre d'entrée des prédicteurs** de l'onglet Analyse > Régression hiérarchique, permettant de glisser-déposer les prédicteurs pour définir la séquence d'entrée $X_1, X_2, X_3$.](images/multreg-chap05-ordre-entree.png){#fig-ordre-entree width="70%"}
+
+Dans **multreg**, la @fig-ordre-entree montre comment cet ordre est fixé : chaque prédicteur peut être glissé à la position souhaitée avant de lancer l'analyse.
+
+## Pourquoi utiliser une entrée hiérarchique?
+
+L'ordre d'entrée peut être utile lorsqu'il correspond à une question de recherche explicite.
+
+On peut, par exemple, vouloir contrôler d'abord certaines variables de base, puis examiner si un nouveau groupe de prédicteurs apporte une information supplémentaire. On peut également disposer d'un modèle déjà établi et vouloir tester la valeur ajoutée d'une nouvelle mesure.
+
+Dans ce cas, la hiérarchie reflète une **priorité analytique**.
+
+Supposons qu'un chercheur souhaite savoir si $X_3$ améliore la prédiction de $Y$ après contrôle de $X_1$ et $X_2$. Il est alors parfaitement légitime de construire
+
+$$
+M_1:Y\sim X_1+X_2
+$$
+
+puis
+
+$$
+M_2:Y\sim X_1+X_2+X_3.
+$$
+
+L'ordre traduit ici la question « que reste-t-il à expliquer après $X_1$ et $X_2$? ».
+
+Il ne faut cependant pas transformer cette priorité statistique en chronologie ou en causalité sans justification externe.
+
+::: {.callout-note title="Une hiérarchie doit répondre à une question"}
+L'ordre d'entrée est particulièrement informatif lorsqu'il est justifié avant l'examen des résultats : contrôle de variables établies, comparaison de blocs théoriques, valeur ajoutée d'une nouvelle mesure ou autre question substantielle clairement formulée.
+:::
+
+## Ce que signifie ΔR²
+
+À chaque étape, **multreg** présente l'augmentation du coefficient de détermination :
+
+$$
+\Delta R^2
+=
+R^2_{\text{nouveau}}
+-
+R^2_{\text{précédent}}.
+$$
+
+Supposons que
+
+$$
+R^2(M_1)=0.32
+$$
+
+et
+
+$$
+R^2(M_2)=0.45.
+$$
+
+L'ajout du nouveau prédicteur ou du nouveau bloc produit
+
+$$
+\Delta R^2=0.45-0.32=0.13.
+$$
+
+Cela signifie que le nouveau modèle explique 13 % de variance totale supplémentaire de $Y$ par rapport au modèle précédent.
+
+Cette quantité est **incrémentale**. Elle dépend donc de ce qui était déjà présent dans le modèle.
+
+## L'ordre change l'attribution de la variance partagée
+
+Supposons que $X_1$ et $X_2$ soient fortement reliés et qu'ils expliquent en partie la même variation de $Y$.
+
+Si $X_1$ entre en premier, son $R^2$ initial comprend toute l'information sur $Y$ qu'il peut capter à ce moment, y compris une partie de l'information qu'il partage avec $X_2$.
+
+Lorsque $X_2$ entre ensuite, son $\Delta R^2$ ne correspond plus qu'à ce qu'il apporte au-delà de $X_1$.
+
+Si l'ordre est inversé, $X_2$ reçoit d'abord la possibilité de capter cette variance commune, et $X_1$ n'obtient ensuite que son apport supplémentaire.
+
+On peut écrire
+
+$$
+\Delta R^2(X_2\mid X_1)
+=
+R^2(X_1,X_2)-R^2(X_1),
+$$
+
+alors que dans l'ordre inverse,
+
+$$
+\Delta R^2(X_1\mid X_2)
+=
+R^2(X_1,X_2)-R^2(X_2).
+$$
+
+Ces deux quantités n'ont aucune raison d'être égales lorsque les prédicteurs sont corrélés.
+
+## Le modèle final reste pourtant le même
+
+Cette dépendance à l'ordre concerne l'**attribution séquentielle** de la variance, non l'ajustement du modèle final lorsque le même ensemble de prédicteurs y figure.
+
+Les modèles
+
+$$
+Y\sim X_1+X_2+X_3
+$$
+
+et
+
+$$
+Y\sim X_3+X_2+X_1
+$$
+
+contiennent exactement les mêmes prédicteurs. Ils produisent donc le même $R^2$ final et les mêmes coefficients du modèle complet, à des différences numériques d'arrondi près.
+
+Ce qui change est le chemin emprunté pour arriver à ce modèle.
+
+C'est une distinction fondamentale : **l'ordre peut modifier les contributions attribuées aux étapes sans modifier le modèle complet final**.
+
+## Exemple numérique avec deux prédicteurs
+
+Supposons que
+
+$$
+R^2(X_1)=0.40,
+$$
+
+$$
+R^2(X_2)=0.35,
+$$
+
+et
+
+$$
+R^2(X_1,X_2)=0.50.
+$$
+
+Si $X_1$ entre en premier,
+
+$$
+\Delta R^2_{X_1}=0.40
+$$
+
+et
+
+$$
+\Delta R^2_{X_2\mid X_1}
+=
+0.50-0.40
+=
+0.10.
+$$
+
+Si l'ordre est inversé,
+
+$$
+\Delta R^2_{X_2}=0.35
+$$
+
+et
+
+$$
+\Delta R^2_{X_1\mid X_2}
+=
+0.50-0.35
+=
+0.15.
+$$
+
+Dans les deux cas, le modèle final explique 50 % de la variance de $Y$. Mais la variance expliquée est distribuée différemment entre les étapes.
+
+Cette différence reflète la variance partagée entre $X_1$ et $X_2$.
+
+## Le lien avec les sommes des carrés Type I
+
+Le chapitre sur le modèle complet a présenté les sommes des carrés Type I comme des sommes des carrés **séquentielles**.
+
+La régression hiérarchique repose sur la même logique générale. Lorsqu'un prédicteur est ajouté après certains autres, on mesure l'amélioration qu'il produit compte tenu de ce qui a déjà été attribué aux étapes précédentes.
+
+Pour un ordre
+
+$$
+X_1,\ X_2,\ X_3,
+$$
+
+la logique séquentielle est
+
+$$
+X_1,
+$$
+
+puis
+
+$$
+X_2\mid X_1,
+$$
+
+puis
+
+$$
+X_3\mid X_1,X_2.
+$$
+
+La dépendance à l'ordre n'est donc pas un détail de présentation. Elle est constitutive de la question posée.
+
+## Le test F de changement
+
+Une augmentation de $R^2$ peut être observée simplement parce qu'un modèle plus complexe dispose de davantage de paramètres. On souhaite donc déterminer si l'amélioration est suffisamment importante relativement à la variabilité résiduelle.
+
+Le test $F$ de changement compare deux modèles emboîtés.
+
+Supposons un modèle réduit contenant $p_R$ prédicteurs et un modèle complet contenant $p_C$ prédicteurs, avec
+
+$$
+p_C>p_R.
+$$
+
+Le test peut s'écrire
+
+$$
+F_{\text{changement}}
+=
+\frac{
+(R_C^2-R_R^2)/(p_C-p_R)
+}{
+(1-R_C^2)/(n-p_C-1)
+}.
+$$
+
+Le numérateur représente l'amélioration moyenne de $R^2$ par paramètre ajouté. Le dénominateur représente la variance résiduelle du modèle complet, ajustée pour ses degrés de liberté.
+
+L'hypothèse nulle est que les coefficients des variables nouvellement ajoutées sont simultanément nuls dans la population, conditionnellement aux prédicteurs déjà présents.
+
+## Ajouter un seul prédicteur
+
+Lorsque l'étape ajoute un seul prédicteur $X_j$, le test de changement examine
+
+$$
+H_0:\beta_j=0
+$$
+
+conditionnellement au modèle précédent.
+
+Dans la régression linéaire ordinaire, le test $F$ de changement pour l'ajout d'un seul prédicteur est équivalent au test $t$ de son coefficient dans le nouveau modèle :
+
+$$
+F=t^2.
+$$
+
+Les deux tests expriment donc la même information sous deux formes.
+
+Le $\Delta R^2$, en revanche, fournit une mesure de grandeur : il indique combien de variance totale supplémentaire est expliquée par cet ajout.
+
+## Ajouter plusieurs prédicteurs comme bloc
+
+Conceptuellement, la logique hiérarchique s'étend aussi à l'ajout de plusieurs variables à une même étape.
+
+Supposons
+
+$$
+M_1:Y\sim X_1+X_2
+$$
+
+et
+
+$$
+M_2:Y\sim X_1+X_2+X_3+X_4.
+$$
+
+Le test de changement évalue alors conjointement
+
+$$
+H_0:\beta_3=\beta_4=0
+$$
+
+conditionnellement à $X_1$ et $X_2$.
+
+La question n'est plus de savoir si chacun des nouveaux prédicteurs est individuellement significatif, mais si **le bloc ajouté dans son ensemble** améliore le modèle.
+
+Cette distinction est importante : un bloc peut apporter une amélioration globale détectable même lorsque les contributions individuelles de ses variables sont difficiles à séparer.
+
+Dans **multreg**, l'exploration pédagogique repose sur l'ordre des prédicteurs; la logique statistique sous-jacente reste celle de la comparaison de modèles emboîtés.
+
+## ΔR² et corrélation semi-partielle
+
+Lorsqu'un seul prédicteur est ajouté en dernier, son augmentation de $R^2$ est égale au carré de sa corrélation semi-partielle dans le modèle complet :
+
+$$
+\Delta R_j^2=sr_j^2.
+$$
+
+Cette égalité relie directement deux sorties étudiées dans le chapitre précédent.
+
+La corrélation semi-partielle demande quelle proportion de la variance totale de $Y$ est expliquée uniquement par $X_j$ au-delà des autres prédicteurs.
+
+La régression hiérarchique demande combien le $R^2$ augmente lorsque $X_j$ est ajouté après ces prédicteurs.
+
+Lorsque $X_j$ entre en dernier, il s'agit exactement de la même quantité.
+
+## Pourquoi ΔR² dépend-il de la position?
+
+La contribution unique d'un prédicteur est obtenue lorsqu'il entre **après tous les autres**. Mais lorsqu'il entre plus tôt, il peut capter de la variance qui sera ensuite partagée avec des variables ajoutées plus tard.
+
+Ainsi, le $\Delta R^2$ d'une variable n'est pas une propriété intrinsèque et fixe du prédicteur.
+
+Il s'agit d'une propriété du prédicteur **dans une séquence donnée**.
+
+Cette idée est essentielle pour lire correctement le résumé des étapes de **multreg**.
+
+## R² ajusté au fil des étapes
+
+Le résumé hiérarchique présente également le $R^2$ ajusté.
+
+Le $R^2$ ordinaire ne peut pas diminuer lorsqu'on ajoute des prédicteurs. Le $R^2$ ajusté, lui, tient compte du nombre de paramètres :
+
+$$
+R^2_{\text{ajusté}}
+=
+1-(1-R^2)\frac{n-1}{n-p-1}.
+$$
+
+Un nouveau prédicteur peut donc augmenter légèrement $R^2$ tout en faisant diminuer le $R^2$ ajusté si l'amélioration n'est pas suffisante pour compenser l'augmentation de complexité.
+
+Cette information est utile pour apprécier la valeur ajoutée d'une étape, mais elle ne doit pas remplacer la question théorique qui a motivé l'ordre.
+
+Une variable de contrôle pertinente ne devient pas scientifiquement inutile simplement parce qu'elle produit une faible amélioration du $R^2$ ajusté.
+
+## Les coefficients changent aussi au fil des étapes
+
+L'intérêt de la régression hiérarchique ne se limite pas à l'évolution de $R^2$.
+
+Lorsqu'un nouveau prédicteur est ajouté, les coefficients des variables déjà présentes peuvent changer.
+
+Supposons que
+
+$$
+M_1:Y\sim X_2
+$$
+
+produise
+
+$$
+b_2=0.80.
+$$
+
+Après l'ajout de $X_5$,
+
+$$
+M_2:Y\sim X_2+X_5,
+$$
+
+on pourrait obtenir
+
+$$
+b_2=0.45.
+$$
+
+Ce changement indique que la relation attribuée à $X_2$ lorsqu'il était seul incluait de l'information également portée par $X_5$.
+
+Une fois $X_5$ présent, le coefficient de $X_2$ décrit une relation plus conditionnelle.
+
+## Ce qu'un changement de coefficient permet de conclure
+
+Si le coefficient de $X_2$ change après l'ajout de $X_5$, on peut conclure que la présence de $X_5$ modifie la relation conditionnelle estimée entre $X_2$ et $Y$.
+
+Autrement dit, $X_2$ et $X_5$ partagent de l'information pertinente pour l'explication statistique de $Y$.
+
+Cette conclusion est importante et entièrement légitime.
+
+Ce que l'on **ne peut pas** conclure à partir de ce changement seul, c'est pourquoi cette information est partagée.
+
+Plusieurs structures peuvent produire le même motif statistique.
+
+## Plusieurs mécanismes peuvent produire un changement similaire
+
+Une diminution du coefficient de $X_2$ après ajout de $X_5$ peut être compatible avec plusieurs scénarios.
+
+Il est possible que $X_5$ se situe sur un chemin reliant $X_2$ à $Y$. Il est possible qu'une variable influence l'autre. Il est possible qu'elles partagent une cause commune. Elles peuvent aussi représenter deux indicateurs fortement reliés d'un même phénomène ou être associées pour une autre raison.
+
+La régression multiple ne distingue pas automatiquement ces mécanismes.
+
+Elle montre comment les coefficients se transforment lorsque l'ensemble des variables conditionnées change.
+
+::: {.callout-warning title="Le changement de coefficient ne révèle pas pourquoi il change"}
+Dans **multreg**, si l'ajout de $X_5$ modifie fortement le coefficient de $X_2$, la conclusion statistique est que les deux variables partagent de l'information pertinente pour $Y$. Médiation, confusion, cause commune ou autre mécanisme exigent une structure théorique supplémentaire.
+:::
+
+## Un pont vers l'analyse de chemins
+
+Cette limite de la régression multiple conduit naturellement vers l'analyse de chemins et les modèles d'équations structurelles.
+
+Ces approches permettent de représenter explicitement des hypothèses directionnelles entre variables et d'étudier des effets directs et indirects dans un modèle structurel.
+
+Mais ce n'est pas ce que fait une régression hiérarchique simplement parce que les prédicteurs sont entrés dans un certain ordre.
+
+Une séquence
+
+$$
+X_1,\ X_2,\ X_3
+$$
+
+dans une régression hiérarchique ne constitue pas le modèle
+
+$$
+X_1\longrightarrow X_2\longrightarrow X_3.
+$$
+
+La première expression décrit un **ordre d'ajout aux équations de régression de $Y$**. La seconde décrit une **hypothèse structurelle entre les prédicteurs**.
+
+Les deux doivent rester conceptuellement séparées.
+
+## Pourquoi le DAG simulé ne justifie pas automatiquement l'ordre hiérarchique
+
+Avec les données simulées, **multreg** connaît un DAG entre les prédicteurs. Il pourrait être tentant d'utiliser l'ordre de ce DAG comme ordre hiérarchique et de considérer ensuite la régression comme une confirmation de la structure.
+
+Ce raisonnement serait circulaire.
+
+Le DAG est connu parce qu'il a servi à générer les données. La régression hiérarchique peut illustrer comment cette structure connue se manifeste dans les coefficients et dans la variance partagée, mais elle ne redécouvre pas le DAG.
+
+Avec des données réelles, ce diagramme générateur n'existe pas à notre disposition.
+
+La simulation doit donc servir à comprendre le comportement des statistiques, non à donner à la régression hiérarchique un pouvoir causal qu'elle ne possède pas.
+
+## Ordre théorique et ordre exploratoire
+
+Tous les ordres d'entrée n'ont pas le même statut.
+
+### Ordre théoriquement motivé
+
+Un ordre peut être défini avant l'analyse parce qu'il correspond à une question substantielle. Par exemple, on peut vouloir contrôler d'abord des variables de contexte, puis examiner la valeur ajoutée d'une mesure spécifique.
+
+Dans ce cas, le $\Delta R^2$ possède une interprétation directement liée à la question de recherche.
+
+### Ordre exploratoire
+
+On peut aussi modifier l'ordre pour comprendre comment la variance partagée influence l'attribution séquentielle et les coefficients.
+
+C'est une utilisation particulièrement instructive dans **multreg**.
+
+Dans ce contexte, on ne cherche pas à établir qu'un ordre est « vrai ». On utilise plusieurs séquences comme expérience analytique afin d'observer ce qui est stable et ce qui dépend du conditionnement.
+
+Cette distinction entre analyse confirmatoire et exploration doit être explicite.
+
+## Ne pas choisir l'ordre uniquement pour maximiser les résultats
+
+Une mauvaise pratique consisterait à essayer de nombreux ordres, puis à retenir celui qui produit le plus grand $\Delta R^2$ ou la plus petite valeur de $p$ pour le prédicteur que l'on souhaite mettre en valeur.
+
+Cette stratégie transforme l'ordre en outil d'optimisation post hoc et rend l'inférence difficile à interpréter.
+
+Si l'ordre est utilisé pour une conclusion substantielle, il devrait être justifié par la question de recherche, la théorie ou le plan d'analyse.
+
+Si plusieurs ordres sont explorés pédagogiquement ou descriptivement, il faut les présenter comme tels.
+
+::: {.callout-tip title="Deux usages légitimes, à ne pas confondre"}
+Dans une analyse planifiée, justifiez l'ordre par la question de recherche. Dans **multreg**, vous pouvez aussi modifier volontairement l'ordre pour étudier la variance partagée. Dans ce second cas, l'objectif est de comprendre la sensibilité des résultats, pas de découvrir l'ordre « correct ».
+:::
+
+## Le graphique d'évolution des coefficients
+
+**multreg** permet de visualiser l'évolution des coefficients au fil de l'entrée des prédicteurs.
+
+Ce graphique est particulièrement utile parce qu'un tableau de plusieurs modèles peut rendre difficile la perception des trajectoires.
+
+![Graphique **Évolution des coefficients** de l'onglet Analyse, montrant la trajectoire du coefficient de chaque prédicteur au fil des modèles emboîtés successifs.](images/multreg-chap05-evolution.png){#fig-evolution width="85%"}
+
+La @fig-evolution permet de repérer d'un coup d'œil les trajectoires stables et celles qui varient sensiblement d'une étape à l'autre.
+
+Pour un prédicteur déjà présent, on peut suivre
+
+$$
+b_j^{(1)},\quad
+b_j^{(2)},\quad
+b_j^{(3)},\ldots
+$$
+
+selon les modèles successifs.
+
+Une trajectoire presque horizontale indique que le coefficient change peu lorsque d'autres variables sont ajoutées.
+
+Une trajectoire fortement ascendante ou descendante indique au contraire que l'estimation conditionnelle dépend sensiblement de l'ensemble des prédicteurs présents.
+
+Un changement de signe mérite une attention particulière.
+
+## Stabilité d'un coefficient
+
+Supposons que le coefficient de $X_1$ soit
+
+$$
+0.52,\quad 0.50,\quad 0.49,\quad 0.51
+$$
+
+au fil des modèles.
+
+Cette stabilité suggère que les nouvelles variables ajoutées modifient peu la relation conditionnelle estimée de $X_1$ avec $Y$.
+
+Cela peut se produire lorsque $X_1$ partage peu d'information pertinente avec les nouveaux prédicteurs.
+
+Il faut toutefois éviter de transformer cette stabilité en preuve de causalité. Elle indique seulement que, dans cet ensemble de modèles, le coefficient est relativement insensible aux variables ajoutées.
+
+## Forte diminution d'un coefficient
+
+Supposons plutôt
+
+$$
+0.80,\quad 0.76,\quad 0.42,\quad 0.39.
+$$
+
+Le changement majeur se produit à la troisième étape.
+
+La question naturelle devient alors : **quelle variable vient d'entrer?**
+
+Si $X_5$ a été ajouté à cette étape, on peut conclure que son inclusion modifie substantiellement la relation estimée entre le prédicteur suivi et $Y$.
+
+L'examen de la matrice des relations et, pour les données simulées, du sous-onglet **Structure**, peut aider à comprendre pourquoi les deux variables partagent de l'information.
+
+Avec des données réelles, cette compréhension doit rester descriptive à moins qu'une théorie causale ne justifie une interprétation plus forte.
+
+## Augmentation d'un coefficient
+
+Une trajectoire peut aussi montrer
+
+$$
+0.20,\quad 0.22,\quad 0.48.
+$$
+
+L'ajout du troisième prédicteur rend alors la relation conditionnelle plus forte.
+
+Ce motif peut correspondre à une situation de suppression : la nouvelle variable retire une composante de variance qui masquait partiellement la relation du prédicteur avec $Y$.
+
+Là encore, le graphique montre **ce qui se produit**, non la raison causale pour laquelle cela se produit.
+
+La matrice de corrélations, les diagnostics de colinéarité et les connaissances théoriques sont nécessaires pour interpréter le phénomène.
+
+## Changement de signe
+
+Une trajectoire comme
+
+$$
+0.30,\quad 0.12,\quad -0.18
+$$
+
+est particulièrement informative.
+
+Elle montre que l'association conditionnelle du prédicteur avec $Y$ change de direction lorsque certaines variables sont contrôlées.
+
+Avant de donner une interprétation substantielle à ce coefficient négatif, il faut examiner attentivement :
+
+- les corrélations entre les prédicteurs;
+- la force de la colinéarité;
+- les coefficients dans les différents modèles;
+- la présence éventuelle d'observations influentes;
+- la plausibilité théorique du changement.
+
+Un changement de signe n'est pas automatiquement une erreur, mais il ne doit jamais être interprété isolément.
+
+## Coefficients et échelles
+
+Lorsque l'on compare les coefficients à travers les étapes, il faut également se rappeler qu'ils sont estimés sur les mêmes variables mais sous des conditionnements différents.
+
+Le changement de $b_j$ ne provient donc pas d'une modification de l'unité de $X_j$. Il provient de la modification de l'espace statistique dans lequel sa pente est estimée.
+
+À chaque ajout, la question devient :
+
+> Quelle est maintenant la relation de $X_j$ avec $Y$ lorsque ce nouvel ensemble de variables est maintenu constant?
+
+Cette formulation aide à comprendre pourquoi un coefficient peut évoluer sans que les observations elles-mêmes aient changé.
+
+## Un exemple à trois étapes
+
+Supposons les résultats suivants :
+
+| Étape | Prédicteurs | $R^2$ | $\Delta R^2$ |
+|---|---|---:|---:|
+| 1 | $X_1$ | 0.30 | 0.30 |
+| 2 | $X_1,X_2$ | 0.46 | 0.16 |
+| 3 | $X_1,X_2,X_3$ | 0.52 | 0.06 |
+
+À première vue, $X_1$ semble apporter 30 %, $X_2$ 16 % et $X_3$ 6 % de variance expliquée.
+
+Cette lecture est correcte **pour cet ordre précis**.
+
+Elle ne signifie pas que 30 %, 16 % et 6 % sont des propriétés intrinsèques des trois prédicteurs.
+
+Si $X_3$ entrait en premier, son premier $R^2$ pourrait être beaucoup plus élevé que 0.06 parce qu'il capterait alors une partie de l'information qu'il partage avec $X_1$ et $X_2$.
+
+La somme finale resterait
+
+$$
+R^2=0.52,
+$$
+
+mais la répartition séquentielle pourrait changer.
+
+## Comparer deux ordres
+
+Supposons maintenant :
+
+### Ordre A
+
+$$
+X_1\rightarrow X_2\rightarrow X_3
+$$
+
+avec
+
+$$
+\Delta R^2:
+0.30,\quad0.16,\quad0.06.
+$$
+
+### Ordre B
+
+$$
+X_3\rightarrow X_2\rightarrow X_1
+$$
+
+avec
+
+$$
+\Delta R^2:
+0.20,\quad0.14,\quad0.18.
+$$
+
+Les deux séquences aboutissent à
+
+$$
+R^2=0.52.
+$$
+
+Dans l'ordre A, $X_3$ semble n'apporter que 6 % une fois les deux autres variables présentes. Dans l'ordre B, il explique 20 % lorsqu'il est considéré seul.
+
+La différence
+
+$$
+0.20-0.06=0.14
+$$
+
+illustre la quantité d'information associée à $X_3$ qui est également disponible, au moins en partie, dans les autres prédicteurs.
+
+Cette comparaison est l'une des expériences pédagogiques les plus instructives que permet **multreg**.
+
+## Lien avec l'importance relative LMG
+
+Le chapitre précédent a montré que LMG évite de privilégier un ordre unique en moyennant la contribution de chaque prédicteur sur les différents ordres possibles.
+
+La régression hiérarchique fait exactement l'inverse : elle **s'intéresse délibérément à un ordre particulier**.
+
+Ainsi, si la question est
+
+> Quelle variable est globalement importante lorsque les prédicteurs partagent de la variance?
+
+l'importance relative est informative.
+
+Si la question est
+
+> Qu'ajoute $X_3$ après que $X_1$ et $X_2$ ont déjà été contrôlés?
+
+le $\Delta R^2$ hiérarchique est directement pertinent.
+
+Aucune des deux approches n'est supérieure en général. Elles répondent à des questions différentes.
+
+## Ordre d'entrée et variables de contrôle
+
+Une utilisation fréquente de la régression hiérarchique consiste à introduire certaines variables de contrôle avant le prédicteur principal.
+
+Supposons que la question porte sur la contribution de $X_3$ au-delà de $X_1$ et $X_2$.
+
+On ajuste
+
+$$
+M_1:Y\sim X_1+X_2
+$$
+
+puis
+
+$$
+M_2:Y\sim X_1+X_2+X_3.
+$$
+
+Le $\Delta R^2$ de la deuxième étape répond alors exactement à la question de la valeur ajoutée de $X_3$ après contrôle des deux premières variables.
+
+Mais le terme **contrôle** doit rester statistique. Il signifie ici que l'on conditionne sur $X_1$ et $X_2$ dans le modèle.
+
+Le fait de contrôler statistiquement une variable ne garantit pas que tous les biais causaux pertinents ont été éliminés.
+
+## Plus de contrôle n'est pas toujours meilleur
+
+Il peut être tentant de penser qu'il suffit d'ajouter autant de variables que possible pour obtenir une relation de plus en plus « pure ».
+
+Ce raisonnement est incorrect.
+
+Chaque coefficient est défini relativement à l'ensemble des variables conditionnées. Ajouter un prédicteur change donc la question statistique.
+
+Dans une perspective causale, contrôler certaines variables peut être approprié, tandis que contrôler d'autres peut introduire des difficultés. La décision dépend d'une structure théorique qui dépasse la seule régression.
+
+Dans une perspective prédictive, l'ajout de variables pose encore d'autres questions, notamment la généralisation hors échantillon.
+
+La régression hiérarchique doit donc être guidée par un objectif, et non par le principe vague selon lequel davantage de variables seraient toujours préférables.
+
+## Régression hiérarchique et causalité
+
+L'une des erreurs les plus importantes consiste à interpréter l'ordre d'entrée comme une séquence causale.
+
+Supposons que l'on construise
+
+$$
+M_1:Y\sim X_1,
+$$
+
+puis
+
+$$
+M_2:Y\sim X_1+X_2,
+$$
+
+puis
+
+$$
+M_3:Y\sim X_1+X_2+X_3.
+$$
+
+Cette séquence ne permet pas de conclure
+
+$$
+X_1\rightarrow X_2\rightarrow X_3\rightarrow Y.
+$$
+
+Elle indique uniquement que l'analyste a choisi de conditionner successivement sur ces variables dans cet ordre.
+
+::: {.callout-warning title="Règle fondamentale"}
+Ne présentez jamais l'ordre d'entrée d'une régression hiérarchique comme une structure causale. Une hiérarchie statistique et un DAG causal sont deux objets différents.
+:::
+
+## Ce que la simulation permet d'ajouter à l'apprentissage
+
+Avec les données simulées, l'étudiant dispose exceptionnellement de deux représentations :
+
+- l'ordre qu'il choisit dans la régression hiérarchique;
+- la structure génératrice réelle affichée dans **Données > Statistiques descriptives > Structure**.
+
+Ces deux objets peuvent être comparés.
+
+On peut volontairement choisir un ordre hiérarchique qui suit certaines variables du DAG, puis un ordre très différent, et constater que les modèles finaux restent identiques lorsque tous les prédicteurs sont inclus.
+
+On peut également observer comment les $\Delta R^2$ et les trajectoires de coefficients changent.
+
+Cette expérience montre de façon particulièrement claire que l'ordre hiérarchique appartient à **l'analyse**, tandis que le DAG appartient au **mécanisme générateur**.
+
+## Une expérience dans multreg : inverser l'ordre
+
+Générez des données avec au moins trois prédicteurs reliés entre eux et ayant des effets directs sur $Y$.
+
+Dans **Analyse**, choisissez d'abord un ordre
+
+$$
+X_1,\ X_2,\ X_3.
+$$
+
+Notez pour chaque étape :
+
+- le $R^2$;
+- le $R^2$ ajusté;
+- le $\Delta R^2$;
+- le test $F$ de changement;
+- les coefficients.
+
+Examinez également le graphique d'évolution des coefficients.
+
+Inversez ensuite l'ordre :
+
+$$
+X_3,\ X_2,\ X_1.
+$$
+
+Comparez les résultats.
+
+Le $R^2$ du modèle final devrait-il changer? Les coefficients du modèle final devraient-ils changer? Les $\Delta R^2$ des étapes changent-ils? Les trajectoires des coefficients sont-elles identiques?
+
+L'exercice permet de séparer ce qui appartient au modèle final de ce qui appartient au chemin séquentiel utilisé pour le construire.
+
+## Une expérience : identifier la variable qui modifie un coefficient
+
+Choisissez un prédicteur dont le coefficient change sensiblement au cours de la séquence.
+
+Repérez l'étape où le changement est le plus important et identifiez la variable qui vient d'être ajoutée.
+
+Retournez ensuite à **Données > Statistiques descriptives** et examinez les relations entre ces deux prédicteurs.
+
+Avec les données simulées, consultez également **Structure**. Le DAG peut expliquer pourquoi les variables sont reliées dans le mécanisme générateur.
+
+Formulez ensuite deux conclusions distinctes :
+
+1. une conclusion strictement statistique sur le changement de coefficient;
+2. une explication fondée sur la structure génératrice connue.
+
+Cette séparation est pédagogiquement essentielle. Dans une étude réelle, seule la première serait directement fournie par la régression; la seconde demanderait des connaissances externes et une théorie appropriée.
+
+## Une expérience : bruit et stabilité des trajectoires
+
+On peut également utiliser le générateur pour observer comment le bruit influence les modèles hiérarchiques.
+
+Conservez une structure de prédicteurs et des effets directs comparables, puis examinez un scénario avec peu de bruit et un autre avec davantage de bruit.
+
+Lorsque le bruit augmente, les paramètres vrais du générateur peuvent rester les mêmes, mais les coefficients estimés deviennent généralement moins précis et les $\Delta R^2$ peuvent être plus variables d'un échantillon à l'autre.
+
+Cette expérience rappelle que les trajectoires observées dans un échantillon ne constituent pas des propriétés déterministes de la population.
+
+## Une expérience : taille d'échantillon
+
+Une autre comparaison consiste à conserver une structure similaire et à faire varier $n$.
+
+Dans un petit échantillon, l'ordre peut produire des trajectoires de coefficients particulièrement irrégulières simplement parce que les estimations sont plus sensibles aux fluctuations d'échantillonnage.
+
+Avec un échantillon plus grand, les estimations tendent à être plus stables.
+
+Il faut cependant distinguer deux types de stabilité :
+
+- la stabilité face à la **variabilité d'échantillonnage**;
+- la stabilité face au **conditionnement sur d'autres prédicteurs**.
+
+Un grand échantillon réduit la première source d'instabilité. Il ne fait pas disparaître une véritable variance partagée entre prédicteurs.
+
+## Comment interpréter le résumé des étapes
+
+Une lecture efficace du tableau hiérarchique peut suivre une logique simple.
+
+![Tableau **Résumé des étapes** de l'onglet Analyse > Régression hiérarchique : $R^2$ cumulé, $\Delta R^2$, test $F$ de changement et $R^2$ ajusté pour chaque étape de la séquence.](images/multreg-chap05-resume-etapes.png){#fig-resume-etapes width="90%"}
+
+La @fig-resume-etapes montre la forme de ce tableau, une ligne par modèle emboîté.
+
+Commencez par identifier ce qui entre à chaque étape et pourquoi cet ordre a été choisi.
+
+Examinez ensuite le $R^2$ cumulé pour voir comment la variance expliquée progresse.
+
+Utilisez le $\Delta R^2$ pour quantifier l'amélioration propre à l'étape, compte tenu de ce qui était déjà présent.
+
+Examinez le test $F$ de changement et sa valeur de $p$ pour évaluer l'incertitude statistique associée à cette amélioration.
+
+Regardez ensuite le $R^2$ ajusté afin de voir si l'augmentation d'ajustement est suffisante relativement à la complexité ajoutée.
+
+Enfin, examinez les coefficients des variables déjà présentes. Une étape peut avoir un $\Delta R^2$ modeste tout en modifiant substantiellement l'interprétation de certains coefficients.
+
+## Ne pas lire uniquement ΔR²
+
+Le $\Delta R^2$ est important, mais il ne résume pas toute l'information apportée par l'ajout d'une variable.
+
+Un prédicteur peut produire une faible augmentation de $R^2$ parce qu'il partage beaucoup d'information avec des variables déjà présentes, tout en modifiant fortement leurs coefficients.
+
+Dans une question explicative, ce changement peut être substantiellement important.
+
+À l'inverse, un prédicteur peut améliorer sensiblement $R^2$ sans modifier beaucoup les autres coefficients, ce qui suggère qu'il apporte une information relativement distincte.
+
+L'interprétation doit donc combiner **gain d'ajustement** et **évolution des coefficients**.
+
+## Ne pas lire uniquement les valeurs de p
+
+Une autre erreur serait de résumer chaque étape à « significative » ou « non significative ».
+
+Une valeur de $p$ dépend de la taille de l'effet, de la taille de l'échantillon, de la variance résiduelle et de la précision des estimations.
+
+Deux étapes peuvent produire des $\Delta R^2$ très différents tout en conduisant toutes deux à une petite valeur de $p$ dans un grand échantillon.
+
+Inversement, une amélioration potentiellement intéressante peut être estimée avec beaucoup d'incertitude dans un petit échantillon.
+
+Il faut donc examiner simultanément la grandeur du $\Delta R^2$, son contexte et l'incertitude statistique.
+
+## Le dernier prédicteur possède un statut particulier
+
+Lorsqu'un prédicteur entre en dernier, son $\Delta R^2$ représente exactement sa contribution unique au-delà de tous les autres prédicteurs déjà présents.
+
+Cette position est donc directement reliée à la corrélation semi-partielle :
+
+$$
+\Delta R_j^2=sr_j^2.
+$$
+
+Mais cela ne signifie pas que le dernier prédicteur est intrinsèquement le moins important.
+
+Il est simplement celui auquel on demande la question la plus exigeante :
+
+> Qu'apportes-tu que tous les autres prédicteurs réunis n'ont pas déjà expliqué?
+
+Une variable fortement redondante peut avoir une petite réponse à cette question tout en étant très informative dans d'autres contextes.
+
+## Le premier prédicteur possède lui aussi un statut particulier
+
+Le premier prédicteur entre dans un modèle sans autre variable explicative. Son premier $R^2$ correspond donc essentiellement à sa capacité à expliquer seul la variance de $Y$.
+
+Dans une régression simple avec constante,
+
+$$
+R^2=r_{XY}^2.
+$$
+
+Le premier prédicteur bénéficie ainsi de toute la variance qu'il partage avec les variables qui entreront plus tard.
+
+Cette asymétrie entre première et dernière position explique pourquoi il est dangereux de comparer naïvement les $\Delta R^2$ de variables situées à des étapes différentes comme s'il s'agissait de mesures équivalentes d'importance.
+
+## Que faire lorsqu'aucun ordre théorique n'est évident?
+
+Si la question de recherche ne fournit aucune justification pour privilégier un ordre, une hiérarchie arbitraire ne devrait pas être transformée en conclusion substantielle.
+
+Le modèle complet reste alors la référence naturelle pour les coefficients conditionnels, et l'importance relative peut être plus adaptée pour décrire la répartition de la variance expliquée sans privilégier une seule séquence.
+
+La régression hiérarchique peut néanmoins rester utile comme outil exploratoire : essayer plusieurs ordres montre à quel point les conclusions séquentielles dépendent de la variance partagée.
+
+Cette utilisation doit simplement être décrite comme exploratoire.
+
+## Une démarche pratique dans multreg
+
+Pour utiliser la régression hiérarchique de façon pédagogique, commencez par ajuster le modèle complet et comprendre les relations conditionnelles principales.
+
+Passez ensuite à la partie hiérarchique de l'onglet **Analyse**.
+
+Choisissez un ordre qui répond à une question précise ou, dans un exercice exploratoire, un ordre dont vous souhaitez étudier les conséquences. Utilisez le glisser-déposer pour organiser les prédicteurs.
+
+Examinez le résumé des étapes et repérez les principaux gains de $R^2$.
+
+Regardez ensuite les coefficients par modèle et leur évolution graphique. Identifiez les variables dont les coefficients sont stables et celles dont les estimations changent fortement.
+
+Modifiez enfin l'ordre et observez ce qui demeure invariant : le modèle final contenant le même ensemble de prédicteurs. Comparez cela à ce qui change : les contributions séquentielles et les trajectoires qui conduisent au modèle final.
+
+Cette démarche transforme la régression hiérarchique en outil de compréhension de la variance partagée plutôt qu'en simple succession de tests.
+
+## Une grille d'interprétation
+
+Devant une analyse hiérarchique, cinq questions sont particulièrement utiles.
+
+### Pourquoi cet ordre?
+
+L'ordre est-il motivé par une question théorique, par un besoin de contrôle, par la valeur ajoutée d'une nouvelle mesure ou simplement par une exploration pédagogique?
+
+### Qu'apporte chaque étape?
+
+Examinez le $\Delta R^2$ et le test $F$ de changement. Quantifiez l'amélioration avant de juger sa significativité.
+
+### Que deviennent les coefficients déjà présents?
+
+Une forte modification signale que le nouveau prédicteur partage de l'information pertinente avec certaines variables du modèle précédent.
+
+### Les conclusions changent-elles lorsque l'ordre change?
+
+Si oui, cela révèle l'importance de la variance partagée dans l'attribution séquentielle.
+
+### L'interprétation dépasse-t-elle les résultats?
+
+Vérifiez que l'ordre analytique n'est pas présenté comme une chronologie ou une structure causale sans justification indépendante.
+
+## De la variance partagée à la colinéarité
+
+La régression hiérarchique montre de façon très visible que les prédicteurs peuvent partager une grande quantité d'information.
+
+Lorsque cette dépendance devient forte, elle ne modifie pas seulement l'attribution du $R^2$. Elle peut également rendre les coefficients individuels difficiles à estimer avec précision.
+
+Deux variables très fortement reliées peuvent toutes deux être pertinentes pour $Y$, mais le modèle peut avoir de la difficulté à déterminer quelle portion de leur information commune doit être attribuée à chacune.
+
+Les erreurs-types augmentent, les coefficients peuvent devenir instables et de petits changements dans les données peuvent produire des variations importantes dans certaines estimations.
+
+Cette situation nous conduit directement au prochain chapitre : **la colinéarité**.
+
+Dans **multreg**, elle pourra être examinée à l'aide du VIF, de la tolérance, des valeurs propres, des indices de conditionnement et des proportions de variance. Ces diagnostics permettront de passer de l'intuition de « prédicteurs qui partagent de l'information » à une évaluation plus systématique des difficultés d'estimation que cette dépendance peut produire.
+
+::: {.callout-warning title="Pièges classiques"}
+- Interpréter une séquence d'entrée $X_1, X_2, X_3$ comme une chaîne causale $X_1 \rightarrow X_2 \rightarrow X_3$, alors qu'elle décrit seulement un ordre de conditionnement dans les équations de régression.
+- Comparer les $\Delta R^2$ de variables entrées à des étapes différentes comme s'il s'agissait de mesures équivalentes d'importance, sans tenir compte de l'asymétrie entre première et dernière position.
+- Choisir l'ordre d'entrée après coup pour maximiser le $\Delta R^2$ ou minimiser la valeur $p$ d'un prédicteur donné.
+- Utiliser le DAG génératif des données simulées comme ordre hiérarchique, puis présenter la régression comme une confirmation de ce DAG — un raisonnement circulaire, puisque le DAG a servi à générer les données.
+- Résumer chaque étape à « significative » ou « non significative » sans examiner conjointement la grandeur du $\Delta R^2$ et l'évolution des coefficients déjà présents.
+:::
+
+## À retenir
+
+La régression hiérarchique construit une série de modèles emboîtés en ajoutant progressivement des prédicteurs. Chaque étape répond à une question conditionnelle : combien d'information supplémentaire la nouvelle variable apporte-t-elle après celles qui sont déjà présentes?
+
+Le $\Delta R^2$ mesure l'augmentation de variance expliquée entre deux étapes. Le test $F$ de changement évalue si cette amélioration est statistiquement détectable compte tenu de la complexité ajoutée et de la variance résiduelle.
+
+Lorsque les prédicteurs partagent de l'information, leur $\Delta R^2$ dépend de leur position. Une variable entrant tôt peut capter une partie de la variance partagée; la même variable entrant tard ne reçoit plus que ce qu'elle apporte au-delà des prédicteurs précédents.
+
+Si le même ensemble de variables est finalement inclus, le modèle complet final ne dépend pas de leur ordre d'entrée. Ce sont les contributions séquentielles qui changent.
+
+Les coefficients des prédicteurs déjà présents peuvent également évoluer lorsqu'une nouvelle variable est ajoutée. Un tel changement indique que les variables partagent de l'information pertinente pour $Y$, mais il ne révèle pas pourquoi. Médiation, confusion, cause commune et autres mécanismes exigent une structure théorique supplémentaire.
+
+L'ordre d'entrée ne doit jamais être présenté comme une structure causale. Dans les données simulées de **multreg**, le DAG représente la structure génératrice connue, tandis que l'ordre hiérarchique représente une décision analytique de l'utilisateur.
+
+Enfin, la sensibilité des coefficients et des contributions à la présence d'autres prédicteurs prépare l'étude de la **colinéarité**, où l'on examinera plus précisément ce qui se produit lorsque les variables indépendantes deviennent suffisamment dépendantes pour compromettre la précision et la stabilité de certaines estimations.
+
+## Erreurs fréquentes
+
+| Erreur fréquente | Pourquoi c'est trompeur | Ce qu'il faut faire à la place |
+|---|---|---|
+| Lire une séquence hiérarchique $X_1, X_2, X_3$ comme le DAG causal $X_1 \rightarrow X_2 \rightarrow X_3$ | La hiérarchie décrit un ordre d'ajout aux équations de régression, pas une hypothèse structurelle entre prédicteurs | Garder les deux objets séparés : l'ordre analytique dans **Analyse**, la structure génératrice dans **Données > Structure** |
+| Traiter le $\Delta R^2$ d'une variable comme sa contribution « vraie » et fixe | Le $\Delta R^2$ dépend de la position de la variable dans la séquence lorsque les prédicteurs partagent de la variance | Préciser systématiquement l'ordre utilisé, ou recourir à l'importance relative (LMG) pour une mesure moins dépendante de l'ordre |
+| Choisir l'ordre d'entrée après avoir vu les résultats, pour mettre en valeur un prédicteur particulier | Cette pratique transforme l'ordre en outil d'optimisation post hoc et rend l'inférence difficile à interpréter | Justifier l'ordre par la question de recherche avant d'examiner les résultats, ou déclarer explicitement une exploration comme telle |
+| Utiliser le DAG génératif des données simulées comme ordre hiérarchique, puis conclure que la régression confirme ce DAG | Le raisonnement est circulaire : le DAG a servi à générer les données, la régression ne peut pas le « redécouvrir » de façon indépendante | Utiliser la régression hiérarchique pour illustrer comment une structure connue se manifeste, sans prétendre la découvrir |
+| Conclure qu'un coefficient stable au fil des étapes prouve l'absence de relation causale avec les autres prédicteurs | La stabilité indique seulement une faible sensibilité au conditionnement dans cet ensemble de modèles, pas une preuve causale | Décrire la stabilité comme un résultat statistique descriptif, sans lui attribuer un statut causal |
+
+## Quiz
+
+::: {.callout-note title="Question 1 — numérique"}
+Dans un modèle à deux prédicteurs, $R^2(X_1) = 0{,}30$ et $R^2(X_1, X_2) = 0{,}48$. Si $X_1$ entre en premier, quel est le $\Delta R^2$ associé à l'entrée de $X_2$?
+
+::: {.callout-tip title="Réponse" collapse="true"}
+$\Delta R^2_{X_2 \mid X_1} = 0{,}48 - 0{,}30 = 0{,}18$.
+:::
+:::
+
+::: {.callout-note title="Question 2 — vrai ou faux"}
+Si l'on inverse l'ordre d'entrée des prédicteurs dans une régression hiérarchique (par exemple $X_2$ puis $X_1$, plutôt que $X_1$ puis $X_2$), le modèle final — une fois les deux prédicteurs inclus — change, tout comme son $R^2$ et ses coefficients.
+
+::: {.callout-tip title="Réponse" collapse="true"}
+**Faux.** Le modèle final contenant le même ensemble de prédicteurs ne dépend pas de l'ordre d'entrée : son $R^2$ et ses coefficients restent les mêmes. Ce qui change avec l'ordre, c'est l'**attribution séquentielle** de la variance à chaque étape — les $\Delta R^2$ intermédiaires — pas le résultat final.
+:::
+:::
+
+::: {.callout-note title="Question 3 — diagnostic de scénario"}
+Un chercheur construit une régression hiérarchique avec l'ordre $X_1$, $X_2$, $X_3$, où $X_3$ obtient un $\Delta R^2$ de seulement 0,03 à la dernière étape. Il conclut que « $X_3$ n'a pratiquement aucune importance dans ce système de variables ». Que peut-on dire de cette conclusion?
+
+::: {.callout-tip title="Réponse" collapse="true"}
+La conclusion est trop générale. Un $\Delta R^2$ de 0,03 pour $X_3$ à la **dernière** position signifie que sa contribution *unique*, au-delà de $X_1$ et $X_2$, est modeste — cela équivaut d'ailleurs à $sr_3^2$, sa corrélation semi-partielle au carré dans le modèle complet. Mais cela ne dit rien sur son importance globale : si $X_3$ était entré en premier, il aurait pu recevoir une bonne partie de la variance qu'il partage avec $X_1$ et $X_2$, produisant un $R^2$ initial beaucoup plus élevé. Le prédicteur peut donc être loin d'être négligeable dans le système — sa faible contribution *unique* reflète surtout une forte redondance avec les autres prédicteurs, pas une absence de pertinence pour $Y$.
+:::
+:::

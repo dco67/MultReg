@@ -1,0 +1,1084 @@
+# Vérifier les postulats du modèle
+
+Ajuster une régression linéaire multiple ne consiste pas seulement à obtenir des coefficients, un $R^2$ et des valeurs de $p$. Ces résultats reposent sur une représentation particulière de la relation entre la variable dépendante et les prédicteurs. Les diagnostics servent à vérifier si cette représentation demeure raisonnable au regard des données observées.
+
+Dans **multreg**, le diagnostic **Postulats** de l'onglet **Diagnostics** examine trois dimensions complémentaires : la normalité des résidus, l'homoscédasticité et la linéarité ou spécification du modèle. L'application combine pour chacune des outils graphiques et, lorsque cela est pertinent, des tests formels : Shapiro-Wilk pour la normalité, Breusch-Pagan pour l'homoscédasticité et RESET de Ramsey pour la spécification, auxquels s'ajoutent le QQ plot, le graphique des résidus en fonction des valeurs prédites et une courbe LOESS.
+
+L'objectif n'est pas de transformer ces diagnostics en une série d'examens que le modèle devrait « réussir ». Une régression n'est pas valide parce que trois valeurs de $p$ dépassent 0.05, pas plus qu'elle ne devient automatiquement inutilisable dès qu'un test est significatif. Les postulats concernent des propriétés différentes du modèle, leurs conséquences ne sont pas les mêmes, et les tests eux-mêmes dépendent fortement de la taille de l'échantillon.
+
+Une bonne démarche diagnostique consiste donc à demander : **quel aspect du modèle est examiné, quel écart observe-t-on, quelle conséquence cet écart peut-il avoir, et est-il suffisamment important pour modifier l'interprétation?**
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous devriez être en mesure de :
+
+- distinguer les trois postulats examinés dans **multreg** (linéarité/spécification, homoscédasticité, normalité) et expliquer pourquoi ils n'ont pas les mêmes conséquences;
+- interpréter conjointement un test formel (RESET, Breusch-Pagan, Shapiro-Wilk) et le graphique correspondant, plutôt que l'un sans l'autre;
+- expliquer pourquoi la sensibilité de ces tests dépend fortement de la taille de l'échantillon;
+- distinguer grande variance résiduelle et hétéroscédasticité, ainsi que résidus non normaux et relation non linéaire;
+- éviter de transformer une variable ou de supprimer des observations uniquement pour obtenir une valeur $p$ non significative.
+:::
+
+::: {.callout-important title="Idée centrale"}
+Les postulats de la régression ne forment pas une liste d'examens que le modèle doit « réussir ». Une régression n'est pas invalidée parce qu'une valeur $p$ franchit 0,05, pas plus qu'elle n'est automatiquement valide parce que trois tests sont non significatifs. Chaque postulat concerne une propriété différente du modèle, avec ses propres conséquences — et l'interprétation doit toujours combiner tests formels, graphiques et jugement sur l'ampleur substantielle de l'écart.
+:::
+
+## Le modèle et son terme d'erreur
+
+Le modèle de régression multiple s'écrit
+
+$$
+Y_i
+=
+\beta_0
++
+\beta_1X_{i1}
++
+\cdots
++
+\beta_pX_{ip}
++
+\varepsilon_i.
+$$
+
+La partie
+
+$$
+\beta_0+\beta_1X_{i1}+\cdots+\beta_pX_{ip}
+$$
+
+représente la moyenne conditionnelle de $Y$ selon les prédicteurs, tandis que
+
+$$
+\varepsilon_i
+$$
+
+représente ce que le modèle ne décrit pas pour l'observation $i$.
+
+On peut écrire plus explicitement
+
+$$
+E(Y_i\mid X_{i1},\ldots,X_{ip})
+=
+\beta_0+\beta_1X_{i1}+\cdots+\beta_pX_{ip}.
+$$
+
+Cette équation exprime une hypothèse fondamentale : la moyenne conditionnelle de $Y$ est correctement représentée par la forme linéaire spécifiée.
+
+Les diagnostics ne portent donc pas tous sur la même chose. Certains examinent la **forme de la moyenne conditionnelle**, d'autres la **dispersion des erreurs**, d'autres encore la **forme de leur distribution**.
+
+## Erreurs et résidus ne sont pas la même chose
+
+Les erreurs
+
+$$
+\varepsilon_i
+$$
+
+sont des quantités théoriques définies relativement au véritable modèle de population. Dans des données réelles, elles ne sont pas observables.
+
+Après estimation, on calcule plutôt les résidus :
+
+$$
+e_i
+=
+y_i-\hat y_i.
+$$
+
+Le résidu est donc l'écart entre la valeur observée et la valeur prédite par le modèle ajusté.
+
+Les diagnostics utilisent les résidus comme substituts observables des erreurs. Cette distinction est importante : un QQ plot représente les **résidus de l'échantillon**, pas directement la distribution des erreurs dans toute la population.
+
+Avec les données simulées, la structure génératrice est connue, mais l'analyse ajustée repose toujours sur les données réalisées dans l'échantillon. Les résidus restent donc des quantités estimées.
+
+::: {.callout-note title="Erreur théorique, résidu observé"}
+L'erreur $\varepsilon_i$ appartient au modèle de population. Le résidu $e_i$ est calculé après estimation à partir de l'échantillon. Les diagnostics utilisent les résidus pour apprendre quelque chose sur le comportement plausible des erreurs.
+:::
+
+## Quels postulats sont réellement nécessaires?
+
+Les listes de « postulats de la régression » sont souvent présentées comme si toutes les conditions jouaient exactement le même rôle. Ce n'est pas le cas.
+
+Pour que les coefficients des moindres carrés décrivent correctement la relation linéaire conditionnelle visée, la spécification de la moyenne est fondamentale. Une mauvaise forme fonctionnelle ou l'omission d'une structure systématique peut modifier directement l'interprétation des coefficients.
+
+L'homoscédasticité concerne surtout la variance des erreurs et, dans le cadre classique, la validité des erreurs-types usuelles et l'efficacité des estimateurs.
+
+La normalité des erreurs joue principalement un rôle dans l'inférence exacte en petit échantillon. Elle n'est pas nécessaire pour calculer les coefficients de moindres carrés et devient généralement moins cruciale pour l'inférence lorsque l'échantillon est suffisamment grand et que les autres conditions sont raisonnables.
+
+Il faut donc éviter de traiter la normalité comme le premier ou le plus important critère de « validité » d'une régression.
+
+## La linéarité concerne la moyenne conditionnelle
+
+Dire que la régression est linéaire ne signifie pas que toutes les observations doivent se trouver près d'une droite ou d'un hyperplan.
+
+Le postulat porte sur la forme de
+
+$$
+E(Y\mid X_1,\ldots,X_p).
+$$
+
+Dans le modèle classique,
+
+$$
+E(Y\mid X_1,\ldots,X_p)
+=
+\beta_0+\beta_1X_1+\cdots+\beta_pX_p.
+$$
+
+La moyenne de $Y$ est donc représentée comme une fonction linéaire des paramètres et, dans le modèle utilisé ici, des prédicteurs tels qu'ils ont été introduits.
+
+Les observations individuelles peuvent être très dispersées autour de cette moyenne sans que la linéarité soit violée.
+
+## Une relation non linéaire
+
+Supposons que le véritable mécanisme soit
+
+$$
+Y
+=
+\beta_0+\beta_1X+\beta_2X^2+\varepsilon,
+$$
+
+mais que l'on ajuste seulement
+
+$$
+Y
+=
+\beta_0+\beta_1X+\varepsilon.
+$$
+
+Le modèle omet alors une composante systématique.
+
+Les résidus ne contiennent plus uniquement du bruit aléatoire. Ils conservent une structure liée à $X$.
+
+Pour certaines valeurs de $X$, le modèle aura tendance à sous-prédire $Y$; pour d'autres, il aura tendance à le sur-prédire.
+
+Cette structure peut apparaître dans le graphique des résidus en fonction des valeurs prédites.
+
+## Pourquoi examiner les résidus contre les valeurs prédites?
+
+Le graphique
+
+$$
+e_i
+\quad\text{en fonction de}\quad
+\hat y_i
+$$
+
+est l'un des outils diagnostiques les plus utiles de la régression.
+
+Si la forme moyenne est raisonnablement spécifiée et si la variance des erreurs est relativement constante, les résidus devraient former un nuage sans structure systématique autour de zéro.
+
+Il ne faut pas s'attendre à une figure parfaitement uniforme. Un échantillon réel produit toujours des irrégularités.
+
+Ce que l'on cherche est plutôt une **structure persistante** : courbure, éventail, zones de dispersion très différentes ou autres motifs qui ne ressemblent pas à une fluctuation aléatoire.
+
+## Le rôle de la courbe LOESS
+
+Dans **multreg**, une courbe LOESS aide à repérer une structure moyenne dans le nuage des résidus.
+
+![Sous-onglet **Diagnostics > Postulats > Linéarité** : graphique des résidus en fonction des valeurs ajustées, avec la courbe de lissage LOESS et la ligne de référence à zéro.](images/multreg-chap07-linearite.png){#fig-linearite width="75%"}
+
+La @fig-linearite montre la forme attendue de ce graphique.
+
+LOESS est un lissage local. Plutôt que d'imposer une droite globale, il estime la tendance des résidus dans différentes régions du graphique.
+
+Si le modèle linéaire capture correctement la structure moyenne, cette courbe devrait rester approximativement horizontale autour de zéro.
+
+Une courbure marquée peut indiquer qu'une structure systématique demeure dans les résidus.
+
+Il faut toutefois résister à la tentation d'interpréter chaque petite oscillation comme une violation. Un lissage calculé sur un échantillon varie lui aussi.
+
+## Exemple de courbure résiduelle
+
+Supposons qu'un graphique montre une courbe LOESS approximativement positive pour les faibles valeurs prédites, négative au centre et de nouveau positive pour les grandes valeurs prédites.
+
+Ce motif en U suggère que le modèle sous-estime les valeurs de $Y$ aux extrémités et les surestime au centre.
+
+Une relation quadratique non modélisée constitue une explication possible.
+
+Mais le diagnostic ne prouve pas que le terme manquant est nécessairement $X^2$. Il indique plus généralement que la forme actuelle du modèle ne capture peut-être pas toute la structure de la moyenne conditionnelle.
+
+## Le test RESET de Ramsey
+
+Le test RESET de Ramsey [@ramsey1969] cherche lui aussi à détecter une mauvaise spécification fonctionnelle.
+
+L'idée générale consiste à partir du modèle ajusté et à vérifier si des fonctions non linéaires de ses valeurs prédites apportent encore de l'information.
+
+Schématiquement, après avoir estimé
+
+$$
+\hat Y,
+$$
+
+on considère un modèle augmenté pouvant inclure des termes comme
+
+$$
+\hat Y^2,\qquad \hat Y^3.
+$$
+
+On teste alors si ces termes améliorent significativement le modèle.
+
+L'hypothèse nulle correspond à l'absence d'amélioration détectable par ces termes supplémentaires.
+
+Une petite valeur de $p$ suggère donc qu'il reste une structure systématique compatible avec une mauvaise spécification.
+
+## Ce que RESET ne dit pas
+
+RESET est un test général de spécification. Il ne localise pas précisément la source du problème.
+
+Un résultat significatif ne signifie pas automatiquement :
+
+> « Il faut ajouter un terme quadratique à $X_2$. »
+
+Il indique plutôt :
+
+> « Le modèle actuel semble laisser une structure systématique que certaines transformations non linéaires de la prédiction peuvent capter. »
+
+La source peut être une non-linéarité, une interaction omise, une transformation inadéquate, une variable pertinente absente ou une autre forme de mauvaise spécification.
+
+Le graphique et la connaissance du phénomène doivent ensuite guider l'investigation.
+
+::: {.callout-warning title="RESET n'identifie pas la correction"}
+Un test RESET significatif est un signal de spécification possiblement inadéquate. Il ne révèle ni la variable responsable ni la forme exacte du modèle qu'il faudrait adopter.
+:::
+
+## Test et graphique répondent à des questions complémentaires
+
+Le test RESET condense l'information en une statistique et une valeur de $p$. Le graphique des résidus montre la forme du problème.
+
+Cette complémentarité est générale dans le diagnostic de régression.
+
+Un test peut détecter un écart très faible dans un grand échantillon sans que celui-ci soit substantiellement préoccupant.
+
+À l'inverse, un graphique peut montrer une structure suggestive dans un petit échantillon alors que le test manque de puissance pour la détecter.
+
+L'interprétation doit donc combiner les deux sources d'information.
+
+## L'homoscédasticité
+
+Le postulat d'homoscédasticité concerne la variance conditionnelle des erreurs.
+
+Dans sa forme classique,
+
+$$
+\operatorname{Var}(\varepsilon_i\mid X)
+=
+\sigma^2.
+$$
+
+La variance est supposée constante pour les différentes configurations des prédicteurs.
+
+Cela ne signifie pas que tous les résidus doivent avoir la même valeur absolue. Cela signifie que leur **dispersion attendue** ne devrait pas changer systématiquement selon le niveau des prédicteurs ou des valeurs prédites.
+
+## Hétéroscédasticité
+
+Lorsque la variance change, on parle d'hétéroscédasticité :
+
+$$
+\operatorname{Var}(\varepsilon_i\mid X)
+=
+\sigma_i^2.
+$$
+
+Par exemple, la variabilité de $Y$ peut augmenter avec son niveau moyen.
+
+Dans un graphique résidus-valeurs prédites, on peut alors observer une forme d'éventail : les résidus sont relativement concentrés pour les petites valeurs prédites et beaucoup plus dispersés pour les grandes.
+
+L'inverse est également possible.
+
+## Pourquoi l'hétéroscédasticité est-elle importante?
+
+Sous les conditions usuelles d'exogénéité et de bonne spécification de la moyenne, l'hétéroscédasticité ne rend pas automatiquement les coefficients des moindres carrés biaisés.
+
+Elle affecte cependant la formule classique de leur variance.
+
+Les erreurs-types usuelles peuvent alors être incorrectes, ce qui affecte :
+
+$$
+t=\frac{b_j}{SE(b_j)},
+$$
+
+les valeurs de $p$ et les intervalles de confiance.
+
+La conséquence principale porte donc sur **l'inférence et la précision estimée**, plutôt que sur l'existence même des coefficients.
+
+## Un exemple intuitif
+
+Supposons que l'on prédise une dépense annuelle à partir du revenu.
+
+Pour les revenus faibles, les dépenses peuvent être relativement regroupées. Pour les revenus élevés, les comportements possibles peuvent devenir beaucoup plus diversifiés.
+
+Même si la relation moyenne entre revenu et dépense est correctement représentée par une droite, la dispersion autour de cette droite peut augmenter avec le revenu.
+
+Le modèle moyen peut donc être raisonnable tandis que le postulat de variance constante ne l'est pas.
+
+Cette distinction entre **forme de la moyenne** et **forme de la variance** est fondamentale.
+
+## Le graphique résidus-valeurs prédites et l'homoscédasticité
+
+Le même graphique peut informer à la fois sur la linéarité et sur l'homoscédasticité.
+
+Pour la linéarité, on regarde surtout si la **moyenne** des résidus présente une courbure ou une autre structure.
+
+Pour l'homoscédasticité, on regarde plutôt si leur **dispersion verticale** change systématiquement.
+
+Un nuage peut donc être centré correctement autour de zéro tout en s'élargissant progressivement.
+
+Dans ce cas, la moyenne conditionnelle peut être bien spécifiée mais la variance ne l'est pas.
+
+![Sous-onglet **Diagnostics > Postulats > Homoscédasticité** : graphique des résidus en fonction des valeurs ajustées, permettant de repérer un éventail ou un entonnoir dans la dispersion verticale.](images/multreg-chap07-homoscedasticite.png){#fig-homoscedasticite width="75%"}
+
+La @fig-homoscedasticite illustre ce même graphique, mais l'attention porte sur la dispersion plutôt que sur la courbure.
+
+## Le test de Breusch-Pagan
+
+Le test de Breusch-Pagan [@breusch1979] examine si la variance des résidus semble reliée aux prédicteurs ou, selon la formulation utilisée, aux valeurs produites par le modèle.
+
+L'idée est que si la variance est constante, la grandeur des résidus ne devrait pas être systématiquement prévisible à partir des variables explicatives.
+
+Le test s'appuie sur une régression auxiliaire liée aux résidus au carré :
+
+$$
+e_i^2.
+$$
+
+Sous l'hypothèse nulle,
+
+$$
+H_0:
+\operatorname{Var}(\varepsilon_i\mid X)=\sigma^2.
+$$
+
+Une petite valeur de $p$ fournit donc des éléments contre l'homoscédasticité.
+
+## Pourquoi utiliser les résidus au carré?
+
+Les résidus eux-mêmes peuvent être positifs ou négatifs et sont centrés autour de zéro.
+
+Pour étudier leur dispersion, il faut plutôt s'intéresser à leur grandeur.
+
+Le carré
+
+$$
+e_i^2
+$$
+
+transforme les grands écarts, qu'ils soient positifs ou négatifs, en valeurs positives élevées.
+
+Si ces carrés augmentent systématiquement avec certaines caractéristiques du modèle, cela suggère que la variance n'est pas constante.
+
+## Breusch-Pagan et taille d'échantillon
+
+Comme tout test d'hypothèse, Breusch-Pagan dépend de la taille de l'échantillon.
+
+Dans un grand échantillon, une hétéroscédasticité faible peut produire une petite valeur de $p$.
+
+Dans un petit échantillon, une structure visuellement préoccupante peut ne pas atteindre le seuil conventionnel de significativité.
+
+La question pertinente n'est donc pas seulement :
+
+> La valeur de $p$ est-elle inférieure à 0.05?
+
+Il faut aussi demander :
+
+> Quelle forme prend l'hétéroscédasticité, quelle est son ampleur, et quelles conséquences peut-elle avoir sur l'inférence?
+
+## Que faire face à l'hétéroscédasticité?
+
+La réponse dépend de sa source et de l'objectif de l'analyse.
+
+Il faut d'abord vérifier si elle accompagne une mauvaise spécification de la moyenne. Une relation non linéaire mal modélisée peut produire un graphique qui ressemble à de l'hétéroscédasticité.
+
+Dans d'autres situations, la variance augmente naturellement avec le niveau de la réponse. Une transformation peut parfois être pertinente si elle possède un sens substantiel.
+
+Une autre approche courante consiste à conserver le modèle moyen mais à utiliser des erreurs-types robustes à l'hétéroscédasticité.
+
+Ces solutions dépassent les fonctions diagnostiques de **multreg**, mais il est important de comprendre qu'un diagnostic d'hétéroscédasticité appelle une réflexion sur l'inférence plutôt qu'une suppression automatique de données.
+
+## La normalité des erreurs
+
+Le modèle classique suppose souvent
+
+$$
+\varepsilon_i
+\sim
+\mathcal N(0,\sigma^2).
+$$
+
+Cette hypothèse concerne la distribution des **erreurs autour de la moyenne conditionnelle**, et non la distribution marginale de $Y$, ni celle des prédicteurs.
+
+C'est une distinction extrêmement importante.
+
+Une variable dépendante peut être fortement asymétrique dans l'ensemble de l'échantillon tout en produisant des erreurs approximativement normales conditionnellement aux prédicteurs.
+
+Inversement, une variable $Y$ apparemment normale ne garantit absolument pas des résidus normaux.
+
+## Les prédicteurs doivent-ils être normaux?
+
+Non.
+
+La régression linéaire multiple classique n'exige pas que les variables indépendantes suivent une loi normale.
+
+Un prédicteur peut être asymétrique, discret ou prendre quelques valeurs particulières sans que cela constitue en soi une violation de la normalité des erreurs.
+
+La question diagnostique porte sur
+
+$$
+\varepsilon_i,
+$$
+
+et, empiriquement, sur les résidus.
+
+Confondre normalité des variables et normalité des erreurs conduit à de nombreuses vérifications inutiles.
+
+::: {.callout-note title="Ce qui doit être normal, dans le modèle classique"}
+La normalité concerne les erreurs conditionnelles, pas chaque variable du jeu de données. Tester séparément la normalité de tous les prédicteurs n'est pas un diagnostic de la régression linéaire.
+:::
+
+## Pourquoi la normalité intervient-elle?
+
+La normalité n'est pas nécessaire pour calculer les estimateurs des moindres carrés.
+
+Sous les conditions classiques appropriées, les coefficients peuvent être estimés même si les erreurs ne sont pas normales.
+
+La normalité permet surtout d'obtenir exactement certaines distributions utilisées pour les tests $t$ et $F$ en échantillon fini.
+
+Avec des échantillons suffisamment grands et des conditions régulières, la distribution d'échantillonnage des coefficients devient souvent approximativement normale même si les erreurs individuelles ne le sont pas parfaitement.
+
+C'est pourquoi de modestes écarts à la normalité sont généralement moins préoccupants que certaines mauvaises spécifications du modèle.
+
+## Le QQ plot
+
+Le **QQ plot** compare les quantiles observés des résidus à ceux qu'on attendrait sous une distribution normale.
+
+![Sous-onglet **Diagnostics > Postulats > Normalité** : QQ plot des résidus et résultat du test de Shapiro-Wilk.](images/multreg-chap07-normalite.png){#fig-normalite width="75%"}
+
+La @fig-normalite montre la forme habituelle de ce graphique, avec la ligne de référence théorique.
+
+Si les résidus sont approximativement normaux, les points devraient suivre grossièrement une ligne droite.
+
+L'intérêt du graphique est qu'il montre **où** se situent les écarts.
+
+Une courbure systématique peut indiquer de l'asymétrie. Des écarts importants dans les deux extrémités peuvent suggérer des queues plus lourdes que la normale. Quelques points très éloignés peuvent attirer l'attention sur des observations atypiques.
+
+Le QQ plot fournit donc beaucoup plus d'information qu'un simple verdict « normal/non normal ».
+
+## Ce qu'un QQ plot parfait n'est pas
+
+Même lorsque les erreurs sont véritablement normales, un échantillon fini ne produit pas des points exactement alignés.
+
+Les extrémités du graphique sont particulièrement variables parce qu'elles reposent sur peu d'observations.
+
+Il faut donc rechercher une **déviation structurée et substantielle**, non une conformité géométrique parfaite.
+
+Cette règle est particulièrement importante dans les petits échantillons, où quelques observations peuvent donner une impression visuelle forte.
+
+## Le test de Shapiro-Wilk
+
+Dans **multreg**, la normalité des résidus est également examinée avec le test de Shapiro-Wilk [@shapiro1965].
+
+L'hypothèse nulle est que les données testées sont compatibles avec une distribution normale.
+
+Une petite valeur de $p$ fournit donc des éléments contre cette hypothèse.
+
+Le test est utile, mais il doit être interprété avec prudence parce que sa sensibilité dépend fortement de $n$.
+
+## Petit échantillon : manque de puissance
+
+Avec peu d'observations, Shapiro-Wilk peut ne pas détecter un écart réel à la normalité.
+
+Une valeur de $p$ supérieure à 0.05 ne démontre donc pas que les erreurs sont normales.
+
+Elle signifie seulement que l'échantillon ne fournit pas suffisamment d'éléments pour rejeter l'hypothèse de normalité au seuil choisi.
+
+Le QQ plot demeure alors particulièrement important.
+
+## Grand échantillon : trop de puissance
+
+Avec un très grand échantillon, le problème inverse apparaît.
+
+Le test peut détecter une déviation minuscule et produire une très petite valeur de $p$, même si le QQ plot montre une approximation de la normalité parfaitement acceptable pour l'objectif de l'analyse.
+
+La significativité statistique du test ne mesure pas directement l'importance pratique de la déviation.
+
+Cette situation illustre un principe général : **plus l'échantillon est grand, moins il est raisonnable de transformer mécaniquement un test de diagnostic en décision binaire.**
+
+## Un exemple de résultats apparemment contradictoires
+
+Supposons
+
+$$
+n=800
+$$
+
+et un test de Shapiro-Wilk donnant
+
+$$
+p=0.003.
+$$
+
+Pris isolément, ce résultat conduit au rejet de la normalité.
+
+Mais supposons que le QQ plot soit presque linéaire, avec seulement une légère déviation dans les queues.
+
+Dans un tel contexte, la conclusion raisonnable n'est pas nécessairement que « la régression est invalide ».
+
+Il est plus précis de dire que le test détecte une déviation à la normalité, mais que sa grandeur graphique semble faible. Il faut alors considérer l'objectif de l'analyse, la taille de l'échantillon et la robustesse de l'inférence.
+
+## Normalité et observations atypiques
+
+Un QQ plot non normal peut parfois être influencé par quelques observations extrêmes plutôt que par une forme globale très différente de la normale.
+
+Il faut alors éviter de conclure immédiatement à un problème général de distribution.
+
+Les diagnostics des **points influents**, qui seront étudiés au chapitre suivant, permettent d'examiner les résidus studentisés, le levier et la distance de Cook.
+
+Une observation atypique dans les résidus n'est pas nécessairement influente, et une observation influente n'est pas nécessairement une erreur. Mais les différents diagnostics peuvent s'éclairer mutuellement.
+
+## Les résidus ont des propriétés particulières
+
+Les résidus ordinaires ne sont pas des observations indépendantes tirées directement de la distribution des erreurs.
+
+Parce que les coefficients ont été estimés à partir des mêmes données, les résidus satisfont certaines contraintes. Avec une constante, par exemple,
+
+$$
+\sum_{i=1}^{n}e_i=0.
+$$
+
+Leur variance n'est pas non plus exactement identique pour toutes les observations.
+
+Ces nuances expliquent pourquoi les diagnostics de résidus doivent être interprétés comme des outils d'évaluation du modèle plutôt que comme une vérification littérale d'un échantillon indépendant d'erreurs observées.
+
+## Les postulats sont conditionnels au modèle choisi
+
+Un diagnostic ne dit pas si « les données » sont bonnes ou mauvaises en elles-mêmes.
+
+Il évalue l'adéquation entre les données et **un modèle particulier**.
+
+Le même jeu de données peut présenter une forte structure résiduelle sous
+
+$$
+Y\sim X
+$$
+
+et une structure beaucoup plus satisfaisante sous
+
+$$
+Y\sim X+X^2.
+$$
+
+De même, une variance apparemment non constante sur l'échelle originale peut devenir plus stable après une transformation substantiellement justifiée.
+
+Les postulats appartiennent donc toujours à la relation entre un modèle et des données, jamais aux données seules.
+
+## Une hiérarchie des préoccupations
+
+Il est utile de distinguer les conséquences des différents problèmes.
+
+Une mauvaise spécification de la moyenne peut conduire à des coefficients qui décrivent mal la relation que l'on cherche à estimer.
+
+Une hétéroscédasticité peut laisser les coefficients centraux raisonnables tout en compromettant les erreurs-types classiques.
+
+Une non-normalité modérée peut surtout affecter l'inférence exacte en petit échantillon et devenir beaucoup moins importante lorsque $n$ est grand.
+
+Cette hiérarchie explique pourquoi une petite déviation à la normalité ne devrait pas recevoir automatiquement plus d'attention qu'une courbure claire dans les résidus.
+
+## Le piège du « tout est significatif »
+
+Dans un grand échantillon, il est tout à fait possible d'obtenir :
+
+$$
+p_{\text{Shapiro}}<0.05,
+$$
+
+$$
+p_{\text{BP}}<0.05,
+$$
+
+et
+
+$$
+p_{\text{RESET}}<0.05.
+$$
+
+Cela ne signifie pas nécessairement que le modèle est catastrophique.
+
+Cela peut simplement indiquer que, avec suffisamment d'information, les tests détectent de petites déviations par rapport à des hypothèses idéalisées.
+
+Il faut alors examiner les graphiques et la grandeur des écarts.
+
+La question scientifique n'est pas de savoir si le monde réel respecte exactement un modèle mathématique simple. Il est de savoir si ce modèle constitue une approximation suffisamment adéquate pour l'usage envisagé.
+
+## Le piège inverse : « rien n'est significatif »
+
+Dans un petit échantillon, les trois tests peuvent produire des valeurs de $p$ supérieures à 0.05.
+
+Cela ne prouve pas davantage que tous les postulats sont satisfaits.
+
+Les tests peuvent simplement manquer de puissance.
+
+Un graphique résidus-valeurs prédites présentant une courbure prononcée ou un éventail net ne devrait pas être ignoré sous prétexte que RESET ou Breusch-Pagan ne franchit pas un seuil conventionnel.
+
+Les diagnostics graphiques restent indispensables.
+
+## Tests et graphiques : deux formes de preuve
+
+Les tests formels possèdent l'avantage de fournir une règle probabiliste explicite sous une hypothèse donnée.
+
+Les graphiques possèdent l'avantage de montrer la **forme** du problème.
+
+Leur combinaison est particulièrement puissante.
+
+Un test significatif avec un graphique presque idéal suggère souvent un écart faible mais détectable.
+
+Un test non significatif avec un graphique très structuré peut indiquer un manque de puissance ou une caractéristique mal ciblée par le test.
+
+Un test significatif et un graphique clairement problématique constituent une convergence d'indices plus convaincante.
+
+## L'effet de la taille d'échantillon dans multreg
+
+Le générateur de **multreg** permet de faire varier $n$ de 30 à 1000. Cette fonctionnalité est particulièrement utile pour comprendre le comportement des tests diagnostiques.
+
+Si l'on pouvait répéter des scénarios comparables avec des tailles d'échantillon différentes, on constaterait que la capacité à détecter de petites déviations augmente avec $n$.
+
+Une déviation qui passe inaperçue à
+
+$$
+n=50
+$$
+
+peut devenir statistiquement significative à
+
+$$
+n=800
+$$
+
+sans que sa grandeur substantielle ait changé.
+
+Cette expérience montre pourquoi la valeur de $p$ ne peut pas être interprétée indépendamment de la taille de l'échantillon.
+
+## Le rôle du bruit
+
+Le paramètre de bruit du générateur agit sur la variabilité de $Y$ qui n'est pas expliquée par les effets directs des prédicteurs.
+
+Augmenter l'écart-type du bruit ne modifie pas les coefficients directs vrais définis dans le générateur. Cela augmente plutôt la dispersion autour de la structure moyenne.
+
+Dans un échantillon donné, un bruit plus élevé rend généralement la relation signal-bruit moins favorable et les estimations moins précises.
+
+Mais un bruit gaussien plus grand n'implique pas en lui-même une violation de la normalité ou de l'homoscédasticité. Il peut simplement produire une variance résiduelle plus grande tout en conservant la même forme distributionnelle.
+
+Cette distinction entre **quantité de bruit** et **structure du bruit** est importante.
+
+## Grande variance résiduelle ≠ hétéroscédasticité
+
+Supposons deux modèles.
+
+Dans le premier,
+
+$$
+\operatorname{Var}(\varepsilon\mid X)=1.
+$$
+
+Dans le second,
+
+$$
+\operatorname{Var}(\varepsilon\mid X)=9.
+$$
+
+Le second possède beaucoup plus de bruit.
+
+Mais les deux sont homoscédastiques si leur variance reste constante pour toutes les valeurs de $X$.
+
+L'hétéroscédasticité concerne une variance qui **change systématiquement**, non une variance simplement élevée.
+
+## Résidus non normaux ≠ relation non linéaire
+
+De la même façon, une distribution non normale des résidus n'implique pas nécessairement que la relation moyenne est mal spécifiée.
+
+On peut avoir
+
+$$
+E(Y\mid X)=\beta_0+\beta_1X
+$$
+
+exactement, mais des erreurs asymétriques.
+
+Inversement, des erreurs normales ne sauvent pas un modèle dont la moyenne est mal spécifiée.
+
+Les trois diagnostics de **multreg** doivent donc rester conceptuellement distincts.
+
+## Les diagnostics peuvent interagir
+
+Même s'ils portent sur des propriétés différentes, les problèmes peuvent se manifester simultanément.
+
+Une relation non linéaire omise peut produire une structure dans les résidus qui influence également un test d'hétéroscédasticité.
+
+Quelques observations extrêmes peuvent affecter le QQ plot, le test de normalité et l'apparence du graphique résiduel.
+
+Une forte colinéarité peut rendre certains coefficients instables sans produire directement une violation de normalité ou d'homoscédasticité.
+
+L'interprétation diagnostique doit donc rechercher une explication cohérente de l'ensemble des résultats plutôt que traiter chaque indicateur comme une case indépendante.
+
+## Que signifie « modèle adéquat »?
+
+Aucun modèle statistique simple ne reproduit parfaitement un phénomène réel.
+
+La question pertinente est donc celle de l'**adéquation à l'objectif**.
+
+Pour une interprétation fine des coefficients, une mauvaise spécification de la moyenne peut être particulièrement préoccupante.
+
+Pour une inférence classique, l'hétéroscédasticité peut exiger une correction des erreurs-types.
+
+Pour une prédiction, on s'intéressera davantage à la qualité et à la stabilité des prédictions, idéalement hors échantillon.
+
+Un même écart diagnostique peut donc avoir des conséquences différentes selon l'usage du modèle.
+
+## La spécification vient avant le rituel diagnostique
+
+Une erreur fréquente consiste à ajuster automatiquement un modèle avec tous les prédicteurs disponibles, puis à appliquer une batterie de tests pour décider s'il est « valide ».
+
+La réflexion devrait commencer plus tôt.
+
+Pourquoi ces prédicteurs sont-ils inclus? La relation linéaire est-elle substantiellement plausible? Certaines transformations ou interactions sont-elles théoriquement attendues? L'échelle de la variable dépendante rend-elle une variance constante plausible?
+
+Les diagnostics ne remplacent pas la construction raisonnée du modèle. Ils servent à confronter cette construction aux données.
+
+## Que faire lorsqu'un postulat semble problématique?
+
+La première étape consiste à identifier précisément le problème.
+
+S'il s'agit d'une courbure, il faut réfléchir à la forme fonctionnelle et aux variables éventuellement omises.
+
+S'il s'agit d'hétéroscédasticité, il faut déterminer si elle résulte d'une mauvaise spécification de la moyenne ou d'une variance réellement non constante.
+
+S'il s'agit de non-normalité, il faut examiner sa forme, sa gravité, la taille de l'échantillon et la présence éventuelle d'observations atypiques.
+
+Il ne faut pas chercher une correction avant d'avoir compris ce que le diagnostic suggère.
+
+## Transformer les variables : pas automatiquement
+
+Une transformation logarithmique, racine carrée ou autre peut parfois améliorer la linéarité, stabiliser la variance ou rendre une distribution moins asymétrique.
+
+Mais transformer une variable change aussi l'interprétation du modèle.
+
+Passer de
+
+$$
+Y
+$$
+
+à
+
+$$
+\log(Y)
+$$
+
+modifie la question statistique et la signification des coefficients.
+
+Une transformation doit donc être justifiée par la structure du phénomène et les objectifs de l'analyse, pas seulement par le désir d'obtenir une valeur de $p$ supérieure à 0.05 dans un test diagnostique.
+
+## Supprimer des observations : encore moins automatiquement
+
+Un diagnostic inhabituel peut être causé en partie par quelques observations.
+
+Cela ne justifie pas leur suppression.
+
+Une observation extrême peut être parfaitement valide et représenter une région importante de la population.
+
+Avant toute décision, il faut distinguer erreur de données, observation atypique, fort levier et influence réelle sur le modèle.
+
+Le prochain chapitre développera précisément cette distinction.
+
+## Une démarche pratique dans multreg
+
+Dans **Diagnostics > Postulats**, commencez par regarder les graphiques avant de chercher un verdict dans les valeurs de $p$.
+
+Pour la normalité, examinez la forme générale du QQ plot. Les écarts sont-ils diffus, asymétriques, concentrés dans les queues ou attribuables à quelques points?
+
+Consultez ensuite Shapiro-Wilk en tenant compte de la taille de l'échantillon.
+
+Pour l'homoscédasticité, examinez la dispersion des résidus selon les valeurs prédites. Le nuage conserve-t-il une largeur relativement comparable ou forme-t-il un éventail?
+
+Interprétez ensuite Breusch-Pagan comme un complément formel.
+
+Pour la linéarité et la spécification, regardez si la moyenne des résidus demeure près de zéro sur toute l'étendue des prédictions. Utilisez la courbe LOESS pour repérer une structure systématique, puis examinez RESET.
+
+L'objectif final est de produire une conclusion intégrée, pas trois verdicts indépendants.
+
+## Exemple de diagnostic intégré
+
+Supposons un modèle avec
+
+$$
+n=500.
+$$
+
+Le QQ plot montre une légère déviation dans la queue droite et Shapiro-Wilk donne
+
+$$
+p=0.018.
+$$
+
+Le graphique résidus-valeurs prédites ne montre pas d'éventail évident, et Breusch-Pagan donne
+
+$$
+p=0.31.
+$$
+
+La courbe LOESS reste presque horizontale autour de zéro et RESET donne
+
+$$
+p=0.44.
+$$
+
+Une conclusion raisonnable serait que le modèle ne montre pas d'indice important d'hétéroscédasticité ou de mauvaise spécification, tandis que la distribution des résidus s'écarte légèrement de la normalité. Avec 500 observations et un QQ plot seulement modérément déviant, cette non-normalité ne devrait pas être décrite automatiquement comme une invalidation du modèle.
+
+Cette conclusion est beaucoup plus informative que :
+
+> Shapiro significatif : postulat non respecté.
+
+## Un autre exemple
+
+Supposons maintenant
+
+$$
+n=80.
+$$
+
+Shapiro-Wilk donne
+
+$$
+p=0.21,
+$$
+
+Breusch-Pagan
+
+$$
+p=0.09,
+$$
+
+et RESET
+
+$$
+p=0.12.
+$$
+
+Pris isolément, aucun test n'est significatif au seuil de 0.05.
+
+Mais le graphique résidus-valeurs prédites montre une forte courbure en U et la courbe LOESS la suit clairement.
+
+Dans ce cas, il serait imprudent de conclure que « tous les postulats sont satisfaits ». Le graphique fournit un indice substantiel de mauvaise spécification malgré l'absence de rejet formel.
+
+L'échantillon relativement modeste peut simplement limiter la puissance du test.
+
+## Une activité : taille d'échantillon et Shapiro-Wilk
+
+Dans **multreg**, générez d'abord un échantillon relativement petit et examinez **Diagnostics > Postulats**.
+
+Notez l'apparence du QQ plot et la valeur de $p$ de Shapiro-Wilk.
+
+Répétez l'exercice avec une taille d'échantillon beaucoup plus grande tout en conservant un scénario générateur comparable.
+
+Ne cherchez pas uniquement à savoir si la valeur de $p$ franchit 0.05. Comparez plutôt la **forme graphique** des résidus et la sensibilité du test.
+
+L'objectif est de constater qu'une valeur de $p$ est une propriété de l'écart **et** de la quantité d'information disponible.
+
+## Une activité : bruit et dispersion résiduelle
+
+Conservez les mêmes effets directs et une structure comparable entre prédicteurs, mais augmentez l'écart-type du bruit.
+
+Observez le graphique des résidus.
+
+La dispersion verticale devrait généralement augmenter parce que le modèle contient davantage de variation inexpliquée.
+
+Demandez-vous ensuite si cette augmentation produit nécessairement un éventail.
+
+Elle ne devrait pas le faire si le bruit ajouté conserve une variance constante.
+
+L'exercice permet de distinguer une **grande variance résiduelle** d'une **variance résiduelle non constante**.
+
+## Une activité : relier diagnostics et modèle complet
+
+Après avoir examiné les postulats, retournez au modèle complet.
+
+Si un diagnostic semble problématique, demandez-vous quels résultats seraient les plus directement concernés.
+
+Une forte hétéroscédasticité devrait attirer l'attention sur les erreurs-types, les tests et les intervalles.
+
+Une mauvaise spécification de la moyenne devrait rendre plus prudente l'interprétation même des coefficients.
+
+Une légère non-normalité dans un grand échantillon peut avoir beaucoup moins de conséquences.
+
+Cette démarche aide à sortir d'une logique de conformité pour entrer dans une logique de **conséquences statistiques**.
+
+## Les postulats dans les données simulées
+
+La simulation possède ici un avantage pédagogique majeur.
+
+Lorsque le générateur produit $Y$ selon une combinaison linéaire des prédicteurs avec un terme d'erreur conforme à la structure prévue, on connaît le mécanisme ayant produit les données.
+
+Pourtant, dans un échantillon particulier, les diagnostics ne seront jamais parfaitement idéaux.
+
+Le QQ plot ne sera pas une droite exacte. Une courbe LOESS pourra présenter de petites ondulations. Un test pourra occasionnellement devenir significatif par fluctuation d'échantillonnage.
+
+Cette observation rappelle qu'un diagnostic est lui-même soumis à la variabilité d'échantillonnage.
+
+## Un test à 5 % peut rejeter un modèle correct
+
+Si une hypothèse nulle est exactement vraie et qu'on utilise un seuil
+
+$$
+\alpha=0.05,
+$$
+
+un test correctement calibré peut néanmoins la rejeter dans environ 5 % des répétitions à long terme.
+
+Une valeur de $p<0.05$ n'est donc jamais une preuve absolue qu'un postulat est faux.
+
+Dans une simulation répétée, on pourrait même observer occasionnellement un test diagnostique significatif alors que le mécanisme générateur respecte exactement l'hypothèse testée.
+
+Cette idée est particulièrement importante pour comprendre ce que signifie réellement une erreur de type I.
+
+## Plusieurs tests diagnostiques
+
+Lorsque plusieurs tests sont examinés simultanément, la probabilité d'obtenir au moins un résultat inhabituel par hasard augmente.
+
+Il ne s'agit pas nécessairement d'appliquer mécaniquement une correction pour comparaisons multiples à tous les diagnostics. Le but n'est pas de transformer l'analyse diagnostique en procédure de tests confirmatoires multiples.
+
+La leçon est plutôt qu'un résultat isolé doit être interprété dans le contexte de l'ensemble des preuves.
+
+Un test légèrement significatif accompagné d'un graphique rassurant et de deux autres diagnostics cohérents mérite une interprétation plus nuancée qu'un ensemble convergent de signaux problématiques.
+
+## Les données réelles sont différentes
+
+Avec des données réelles, on ne connaît pas le mécanisme générateur.
+
+Une structure dans les résidus peut provenir d'une non-linéarité, d'une interaction, d'une variable omise, d'une mesure imparfaite ou d'autres caractéristiques du processus.
+
+Les diagnostics peuvent montrer que le modèle actuel ne capture pas complètement les données, mais ils ne révèlent pas automatiquement le véritable modèle.
+
+Cette limite est analogue à celle rencontrée avec la causalité : observer une structure statistique ne suffit pas à identifier sans ambiguïté le mécanisme qui l'a produite.
+
+## Diagnostiquer sans surajuster
+
+Un autre danger consiste à modifier continuellement le modèle jusqu'à obtenir des graphiques parfaitement lisses et des valeurs de $p$ non significatives.
+
+Cette stratégie risque de suradapter le modèle aux particularités de l'échantillon.
+
+Chaque modification devrait avoir une justification statistique et, autant que possible, substantielle.
+
+Le but n'est pas de fabriquer un échantillon qui ressemble exactement aux hypothèses idéales, mais de construire un modèle raisonnable, interprétable et suffisamment robuste pour la question étudiée.
+
+## Une synthèse des trois diagnostics
+
+La **normalité** demande si la distribution des erreurs est suffisamment compatible avec la forme normale pour l'inférence envisagée. Dans **multreg**, elle est examinée par Shapiro-Wilk et le QQ plot.
+
+L'**homoscédasticité** demande si la dispersion conditionnelle des erreurs demeure approximativement constante. Elle est examinée par Breusch-Pagan et le graphique des résidus en fonction des valeurs prédites.
+
+La **linéarité ou spécification** demande si la moyenne conditionnelle est adéquatement représentée par la forme du modèle. Elle est examinée par RESET, la structure des résidus et la courbe LOESS.
+
+Ces trois questions sont distinctes. Un modèle peut être satisfaisant sur deux dimensions et problématique sur la troisième.
+
+## Ce que les diagnostics ne remplacent pas
+
+Même un modèle présentant des diagnostics résiduels satisfaisants peut être substantiellement inadéquat.
+
+Une variable importante peut être absente sans laisser une signature évidente dans les graphiques.
+
+Une interprétation causale peut être injustifiée malgré des résidus parfaits.
+
+Une relation estimée avec précision peut ne pas se généraliser à une autre population.
+
+Les diagnostics évaluent certains aspects du modèle; ils ne constituent pas une certification universelle de sa validité.
+
+## De la structure résiduelle aux observations particulières
+
+Jusqu'ici, les diagnostics ont surtout porté sur des propriétés globales : forme de la distribution des résidus, stabilité de leur variance et structure moyenne.
+
+Mais un modèle peut aussi être fortement affecté par quelques observations particulières.
+
+Certaines observations ont une valeur de $Y$ difficile à prédire. D'autres occupent une position inhabituelle dans l'espace des prédicteurs. Certaines combinent ces deux caractéristiques et peuvent modifier sensiblement les coefficients.
+
+Le chapitre suivant sera consacré aux **points influents et aux cas multivariés**.
+
+Dans **multreg**, nous examinerons les résidus studentisés, le levier, la distance de Cook et la distance de Mahalanobis. L'objectif sera de distinguer clairement quatre notions souvent confondues : observation atypique sur la réponse, position inhabituelle parmi les prédicteurs, influence sur l'ajustement et caractère multivarié inhabituel.
+
+::: {.callout-warning title="Pièges classiques"}
+- Traiter une valeur $p < 0{,}05$ sur un des trois tests comme une preuve que le modèle est invalide, sans regarder le graphique correspondant ni la taille de l'échantillon.
+- Traiter trois tests non significatifs comme une preuve que tous les postulats sont respectés, alors qu'ils peuvent simplement manquer de puissance dans un petit échantillon.
+- Confondre une grande variance résiduelle (beaucoup de bruit, mais constant) avec de l'hétéroscédasticité (une variance qui change systématiquement).
+- Modifier le modèle de façon répétée jusqu'à obtenir des graphiques lisses et des tests non significatifs, au risque de suradapter aux particularités de l'échantillon plutôt que de représenter honnêtement les données.
+- Transformer une variable ou supprimer des observations uniquement pour faire disparaître un signal diagnostique, sans justification théorique ou substantielle.
+:::
+
+## À retenir
+
+Les postulats de la régression ne constituent pas une liste de cases à cocher. Ils décrivent différentes propriétés du modèle et n'ont pas tous les mêmes conséquences.
+
+La linéarité concerne la forme de la moyenne conditionnelle :
+
+$$
+E(Y\mid X_1,\ldots,X_p).
+$$
+
+Une structure systématique dans les résidus ou un test RESET significatif peut suggérer une mauvaise spécification, mais ne révèle pas automatiquement la correction à apporter.
+
+L'homoscédasticité suppose une variance conditionnelle constante :
+
+$$
+\operatorname{Var}(\varepsilon\mid X)=\sigma^2.
+$$
+
+Une hétéroscédasticité affecte particulièrement les erreurs-types classiques et donc l'inférence. Breusch-Pagan et la dispersion des résidus selon les valeurs prédites fournissent des informations complémentaires.
+
+La normalité concerne les erreurs, non la variable dépendante ou les prédicteurs :
+
+$$
+\varepsilon\sim\mathcal N(0,\sigma^2).
+$$
+
+Elle joue surtout un rôle dans l'inférence exacte en petit échantillon. Le QQ plot montre la forme des écarts, tandis que Shapiro-Wilk fournit un test dont la sensibilité dépend fortement de la taille de l'échantillon.
+
+Une valeur de $p$ supérieure à 0.05 ne prouve pas qu'un postulat est respecté, et une valeur inférieure à 0.05 ne signifie pas automatiquement que le modèle est inutilisable.
+
+Les graphiques et les tests doivent être interprétés ensemble, en tenant compte de la taille de l'échantillon, de la grandeur des écarts et de leurs conséquences sur l'objectif de l'analyse.
+
+Enfin, les diagnostics portent toujours sur l'adéquation d'un **modèle particulier** à des données. Ils ne classent pas les données elles-mêmes comme « bonnes » ou « mauvaises ».
+
+Après cette évaluation globale du comportement des résidus, l'étape suivante consiste à examiner si certaines **observations particulières** exercent une influence disproportionnée sur l'ajustement.
+
+## Erreurs fréquentes
+
+| Erreur fréquente | Pourquoi c'est trompeur | Ce qu'il faut faire à la place |
+|---|---|---|
+| Conclure qu'un modèle est invalide dès qu'un test diagnostique franchit $p < 0{,}05$ | Dans un grand échantillon, un test détecte des écarts minuscules sans importance pratique | Examiner conjointement le graphique correspondant et juger l'ampleur substantielle de l'écart |
+| Conclure que tous les postulats sont respectés parce qu'aucun test n'est significatif | Un test peut simplement manquer de puissance dans un petit échantillon | Examiner les graphiques (QQ plot, résidus vs valeurs prédites, LOESS) même lorsque les tests sont non significatifs |
+| Confondre grande variance résiduelle et hétéroscédasticité | Une variance élevée mais constante n'est pas une violation d'homoscédasticité; seul un changement systématique de variance l'est | Vérifier si la dispersion des résidus change selon le niveau des prédicteurs ou des valeurs prédites, pas seulement si elle est grande |
+| Tester séparément la normalité de chaque prédicteur | Le postulat classique porte sur les erreurs conditionnelles, pas sur la distribution marginale des variables | Examiner uniquement la distribution des résidus du modèle ajusté |
+| Modifier le modèle de façon répétée jusqu'à obtenir des tests non significatifs | Cette pratique risque de suradapter le modèle aux particularités de l'échantillon plutôt que de représenter honnêtement la relation | Justifier chaque modification par une raison statistique et, autant que possible, substantielle |
+
+## Quiz
+
+::: {.callout-note title="Question 1 — numérique"}
+Un test de Breusch-Pagan sur un modèle avec $n=900$ donne $p = 0{,}03$, mais le graphique des résidus en fonction des valeurs prédites ne montre aucun éventail visible. Combien d'informations supplémentaires, au minimum, faut-il examiner avant de conclure à un problème d'hétéroscédasticité substantiellement important? Nommez-les.
+
+::: {.callout-tip title="Réponse" collapse="true"}
+Il n'y a pas de « calcul » à proprement parler ici — la bonne réponse est méthodologique : il faut examiner (1) la forme et l'ampleur visuelle de la dispersion des résidus sur le graphique, et (2) la taille de l'échantillon elle-même, puisqu'avec $n=900$, une hétéroscédasticité même faible peut produire une valeur $p$ significative. Une valeur $p$ isolée, sans ces deux éléments, ne permet pas de juger l'importance pratique du problème.
+:::
+:::
+
+::: {.callout-note title="Question 2 — vrai ou faux"}
+Un test de Shapiro-Wilk non significatif ($p > 0{,}05$) démontre que les résidus du modèle suivent une distribution normale.
+
+::: {.callout-tip title="Réponse" collapse="true"}
+**Faux.** Un résultat non significatif signifie seulement que l'échantillon ne fournit pas suffisamment d'éléments pour rejeter l'hypothèse de normalité à ce seuil — ce qui peut refléter un manque de puissance, en particulier dans un petit échantillon. Cela ne démontre pas que les erreurs sont réellement normales dans la population.
+:::
+:::
+
+::: {.callout-note title="Question 3 — diagnostic de scénario"}
+Un analyste obtient, avec $n=80$ : Shapiro-Wilk $p=0{,}21$, Breusch-Pagan $p=0{,}09$, RESET $p=0{,}12$ — aucun test n'est significatif au seuil de 0,05. Il conclut que « tous les postulats sont satisfaits ». Mais le graphique des résidus en fonction des valeurs prédites montre une forte courbure en U, clairement suivie par la courbe LOESS. Que peut-on dire de sa conclusion?
+
+::: {.callout-tip title="Réponse" collapse="true"}
+La conclusion est prématurée. Avec seulement 80 observations, les trois tests peuvent manquer de puissance pour détecter des écarts pourtant réels — l'absence de signification statistique ne prouve pas l'absence de problème. Le graphique montre ici un indice substantiel de mauvaise spécification (une courbure en U suggérant une relation non linéaire non modélisée) que les tests formels n'ont pas réussi à détecter dans cet échantillon modeste. La bonne pratique est de faire confiance au graphique dans ce cas et d'examiner la forme fonctionnelle du modèle, plutôt que de se fier uniquement à l'absence de rejet formel.
+:::
+:::

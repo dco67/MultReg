@@ -1,0 +1,27 @@
+# Références {.unnumbered}
+
+Les références ci-dessous regroupent des ouvrages généraux sur la régression linéaire, des travaux consacrés à certains diagnostics ou mesures présentés dans ce manuel, ainsi que quelques ressources pédagogiques en ligne.
+
+::: {.callout-note title="Pour aller plus loin"}
+Pour une présentation générale et appliquée de la régression multiple, les ouvrages de @cohen2003, @darlington2017, @fox2016 et @montgomery2021 constituent d'excellents prolongements. Les manuels de @kutner2005, @weisberg2014, @chatterjee2012 et @faraway2014 offrent des perspectives complémentaires, ce dernier avec une approche orientée vers le langage R. Pour une introduction aux modèles linéaires généralisés et à l'apprentissage statistique, voir @hastie2009 et @foxweisberg2019.
+
+Les diagnostics de colinéarité et d'influence sont développés en profondeur par @belsley1980 et @cook1977. La mesure d'importance relative LMG utilisée dans le manuel est notamment présentée dans @gromping2006 et provient à l'origine de @lindeman1980. Les tests diagnostiques employés dans **multreg** trouvent leur source dans les travaux de @breusch1979 pour l'homoscédasticité, de @ramsey1969 pour la spécification, de @shapiro1965 pour la normalité et de @mahalanobis1936 pour la distance multivariée.
+
+Pour approfondir les liens entre régression, modélisation et prédiction, voir également @harrell2015 et @james2021.
+:::
+
+**multreg** a été développé avec le langage R [@rproject].
+
+## Ressources pédagogiques en ligne
+
+Quelques ressources gratuites peuvent compléter les exemples du manuel :
+
+- le cours **STAT 501 — Regression Methods** de Penn State [@pennstateSTAT501];
+- le **NIST/SEMATECH e-Handbook of Statistical Methods** [@nistRegression];
+- les ressources statistiques de **UCLA Statistical Consulting Group** [@uclaRegression];
+- le site compagnon de *An Introduction to Statistical Learning* [@statlearning].
+
+## Bibliographie
+
+::: {#refs}
+:::

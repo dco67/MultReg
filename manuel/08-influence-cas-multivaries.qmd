@@ -1,0 +1,1193 @@
+# Points influents et cas multivariés
+
+Les diagnostics étudiés jusqu'ici portaient surtout sur des propriétés globales du modèle : dépendance entre prédicteurs, forme de la relation moyenne, distribution et dispersion des résidus. Il reste une autre question essentielle : **certaines observations particulières exercent-elles une influence disproportionnée sur l'ajustement?**
+
+Toutes les observations inhabituelles ne sont pas inhabituelles de la même manière. Une observation peut avoir une valeur de $Y$ difficile à prédire tout en se trouvant dans une région ordinaire de l'espace des prédicteurs. Une autre peut présenter une combinaison très rare de valeurs de $X$ tout en étant parfaitement cohérente avec la droite ou l'hyperplan de régression. Une troisième peut combiner ces deux caractéristiques et modifier sensiblement les coefficients du modèle.
+
+Dans **multreg**, l'onglet **Diagnostics** distingue justement deux ensembles complémentaires. Le diagnostic **Points influents** examine les résidus studentisés, le levier et la distance de Cook. Le diagnostic **Cas multivariés** utilise la distance de Mahalanobis pour repérer des configurations inhabituelles parmi les prédicteurs.
+
+Cette distinction est fondamentale. Le but n'est pas de produire une liste automatique de cas à supprimer, mais de comprendre **pourquoi une observation attire l'attention, de quelle manière elle peut affecter le modèle, et ce qu'il faut vérifier avant de prendre une décision**.
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous devriez être en mesure de :
+
+- distinguer résidu studentisé, levier, distance de Cook et distance de Mahalanobis, et expliquer à quelle question chacun répond;
+- expliquer pourquoi un fort levier ou un grand résidu, pris isolément, ne suffit pas à conclure qu'une observation est influente;
+- interpréter la distance de Cook comme une combinaison du résidu et du levier;
+- expliquer pourquoi la distance de Mahalanobis exige de tenir compte des corrélations entre prédicteurs, et non seulement des écarts univariés;
+- décider, face à une observation inhabituelle ou influente, quelles vérifications effectuer avant d'envisager une exclusion.
+:::
+
+::: {.callout-important title="Idée centrale"}
+Un résidu important, un fort levier, une forte influence et un cas multivarié inhabituel sont **quatre notions distinctes**, qui répondent à quatre questions différentes : la réponse est-elle mal prédite? la configuration des prédicteurs est-elle inhabituelle? l'ajustement change-t-il sensiblement sans cette observation? la combinaison des valeurs des prédicteurs est-elle rare compte tenu de leur structure de covariance? Aucune de ces propriétés n'implique automatiquement les autres, et aucune ne constitue à elle seule une raison de supprimer une observation.
+:::
+
+## Quatre notions à ne pas confondre
+
+Les termes *valeur aberrante*, *levier*, *influence* et *cas multivarié* sont souvent utilisés comme s'ils désignaient la même chose. Ils répondent pourtant à des questions différentes.
+
+Un **résidu important** indique que la valeur observée de $Y$ est mal prédite par le modèle.
+
+Un **levier élevé** indique que l'observation occupe une position inhabituelle dans l'espace des prédicteurs.
+
+Une **forte influence** indique que l'observation contribue sensiblement à déterminer l'ajustement du modèle.
+
+Une **grande distance de Mahalanobis** indique que la combinaison des valeurs des prédicteurs est inhabituelle relativement à leur distribution multivariée.
+
+Ces propriétés peuvent se combiner, mais aucune n'implique automatiquement les autres.
+
+::: {.callout-note title="Une observation peut être inhabituelle de plusieurs façons"}
+Avant de qualifier un cas de « problématique », demandez toujours : est-il atypique sur $Y$, atypique dans l'espace des $X$, ou réellement influent sur les coefficients? Ce sont trois questions différentes.
+:::
+
+## Le résidu : une erreur de prédiction observée
+
+Pour l'observation $i$, le résidu ordinaire est
+
+$$
+e_i=y_i-\hat y_i.
+$$
+
+Une grande valeur absolue de $e_i$ signifie que la valeur observée se trouve loin de la valeur prédite par le modèle.
+
+Si
+
+$$
+e_i>0,
+$$
+
+le modèle sous-prédit l'observation.
+
+Si
+
+$$
+e_i<0,
+$$
+
+il la sur-prédit.
+
+Le résidu constitue donc le point de départ naturel pour identifier les observations dont la réponse $Y$ est difficile à expliquer.
+
+## Pourquoi le résidu brut ne suffit pas
+
+La grandeur d'un résidu dépend de l'échelle de $Y$.
+
+Un résidu de 5 peut être énorme si l'écart-type résiduel est de 1, mais négligeable si cet écart-type est de 100.
+
+Il est donc utile de ramener le résidu à une échelle standardisée.
+
+Mais une simple division par l'écart-type résiduel ne suffit pas complètement, car tous les résidus n'ont pas la même variance. Cette variance dépend notamment du levier de l'observation.
+
+C'est pourquoi on utilise les **résidus studentisés**.
+
+## Le levier
+
+Le levier mesure à quel point une observation possède une configuration inhabituelle de prédicteurs.
+
+En notation matricielle, les valeurs prédites peuvent s'écrire
+
+$$
+\hat{\mathbf y}
+=
+\mathbf H\mathbf y,
+$$
+
+où
+
+$$
+\mathbf H
+=
+\mathbf X(\mathbf X'\mathbf X)^{-1}\mathbf X'
+$$
+
+est la **matrice chapeau** (*hat matrix*).
+
+Les éléments diagonaux
+
+$$
+h_{ii}
+$$
+
+sont les leviers.
+
+Ils mesurent la position de chaque observation dans l'espace défini par les prédicteurs.
+
+## Pourquoi parle-t-on de « levier »?
+
+Une observation située loin du centre du nuage des prédicteurs peut exercer davantage de contrôle sur l'orientation de la droite ou de l'hyperplan de régression.
+
+L'image mécanique du levier est donc appropriée : plus un point est éloigné dans l'espace des $X$, plus il **peut** avoir la capacité de faire pivoter l'ajustement.
+
+Le mot important est cependant *peut*.
+
+Un fort levier ne garantit pas une forte influence.
+
+Si l'observation à fort levier est parfaitement cohérente avec la relation suivie par les autres observations, elle peut avoir un petit résidu et ne pas modifier fortement le modèle.
+
+## Quelques propriétés du levier
+
+Les leviers satisfont
+
+$$
+0\leq h_{ii}\leq1.
+$$
+
+Avec une constante et $p$ prédicteurs,
+
+$$
+\sum_{i=1}^{n}h_{ii}=p+1.
+$$
+
+Le levier moyen est donc
+
+$$
+\bar h=\frac{p+1}{n}.
+$$
+
+Selon les conventions de notation, certains textes utilisent $p$ pour désigner le nombre total de paramètres, constante comprise. Dans ce cas, la moyenne s'écrit simplement
+
+$$
+\bar h=\frac{p}{n}.
+$$
+
+Cette différence de notation explique pourquoi les règles heuristiques de levier peuvent apparaître sous des formes légèrement différentes.
+
+## Le repère utilisé dans multreg
+
+Dans **multreg**, un repère heuristique de type
+
+$$
+h_i>\frac{2p}{n}
+$$
+
+est utilisé pour attirer l'attention sur des observations à levier élevé, avec $p$ défini selon la convention utilisée par l'application.
+
+L'idée n'est pas qu'un cas situé juste au-dessus du seuil serait soudainement dangereux. Le seuil fournit simplement un point de comparaison avec le levier moyen attendu compte tenu du nombre de paramètres et de la taille de l'échantillon.
+
+Comme pour le VIF, il faut interpréter le levier comme une quantité continue.
+
+## Le levier dépend seulement des prédicteurs
+
+Un point essentiel est que
+
+$$
+h_{ii}
+$$
+
+dépend de la matrice $\mathbf X$, pas directement de $Y$.
+
+Deux observations ayant exactement la même configuration de prédicteurs auront donc le même levier même si leurs valeurs de $Y$ sont très différentes.
+
+Le levier répond à la question :
+
+> Cette observation est-elle située dans une région inhabituelle de l'espace des prédicteurs?
+
+Il ne répond pas à la question :
+
+> Sa valeur de $Y$ est-elle inhabituelle?
+
+## Le résidu studentisé
+
+La variance d'un résidu ordinaire dépend du levier :
+
+$$
+\operatorname{Var}(e_i)
+=
+\sigma^2(1-h_{ii}).
+$$
+
+Un résidu provenant d'une observation à fort levier n'a donc pas exactement la même variance qu'un résidu provenant d'une observation centrale.
+
+Le résidu studentisé tient compte de cette propriété.
+
+Sous une forme générale,
+
+$$
+r_i
+=
+\frac{e_i}
+{s\sqrt{1-h_{ii}}},
+$$
+
+où $s$ représente une estimation de l'écart-type résiduel.
+
+Le résidu est ainsi exprimé en unités comparables à un écart-type, tout en tenant compte du levier.
+
+## Résidu standardisé et résidu studentisé
+
+La terminologie varie légèrement selon les logiciels et les ouvrages.
+
+On distingue souvent un résidu standardisé utilisant l'estimation globale de la variance résiduelle et un résidu studentisé externe utilisant une estimation de cette variance obtenue après retrait de l'observation concernée.
+
+L'idée pédagogique centrale demeure la même : **évaluer la grandeur du résidu relativement à sa variabilité attendue**.
+
+Dans l'interprétation de **multreg**, l'important est de ne pas lire la valeur brute du résidu indépendamment de son échelle.
+
+## Le repère |r| > 2
+
+Une règle courante consiste à examiner plus attentivement les observations dont
+
+$$
+|r_i|>2.
+$$
+
+Des valeurs dépassant 3 sont souvent considérées comme encore plus inhabituelles.
+
+Ces seuils ne doivent pas être interprétés comme des tests absolus.
+
+Même sous un modèle raisonnable, certaines observations peuvent dépasser 2 simplement par variabilité d'échantillonnage, surtout lorsque $n$ est grand.
+
+Plus l'échantillon contient d'observations, plus il devient probable que quelques résidus relativement extrêmes apparaissent.
+
+::: {.callout-warning title="Un grand résidu n'est pas une erreur de données"}
+Un résidu studentisé élevé signifie que le modèle prédit mal cette observation. Il ne dit pas pourquoi. Le cas peut être parfaitement valide, révéler une structure non modélisée ou, parfois, correspondre à une erreur de mesure ou de saisie qui doit être vérifiée.
+:::
+
+## Atypique sur Y, mais pas nécessairement influent
+
+Considérons une observation située au centre du nuage des prédicteurs mais dont la valeur de $Y$ est très éloignée de la prédiction.
+
+Elle peut avoir :
+
+- un grand résidu studentisé;
+- un faible levier.
+
+Cette observation est atypique relativement à la réponse conditionnelle, mais elle ne possède pas nécessairement beaucoup de pouvoir pour modifier la pente.
+
+Elle peut surtout affecter l'estimation de la variance résiduelle.
+
+C'est pourquoi un grand résidu ne suffit pas à conclure à une forte influence.
+
+## Fort levier, mais petit résidu
+
+Considérons maintenant une observation située très loin dans l'espace des prédicteurs, mais exactement dans le prolongement de la relation suivie par les autres données.
+
+Elle peut avoir :
+
+- un levier élevé;
+- un petit résidu.
+
+Le point contribue fortement à définir la région où le modèle est estimé, mais il est cohérent avec la relation existante.
+
+Il n'est donc pas nécessairement problématique.
+
+Il peut même fournir une information précieuse sur une région de l'espace des prédicteurs qui serait autrement peu représentée.
+
+## La combinaison la plus préoccupante
+
+Une observation devient particulièrement susceptible d'être influente lorsqu'elle combine :
+
+- une position inhabituelle dans l'espace des prédicteurs;
+- une valeur de $Y$ mal expliquée par le modèle.
+
+Autrement dit, **fort levier + grand résidu** constitue une combinaison importante.
+
+C'est précisément cette combinaison que des mesures d'influence comme la distance de Cook cherchent à résumer.
+
+## Qu'est-ce que l'influence?
+
+Une observation est influente si sa présence modifie sensiblement le modèle ajusté.
+
+On peut imaginer comparer
+
+$$
+\hat{\boldsymbol\beta}
+$$
+
+estimé avec toutes les observations à
+
+$$
+\hat{\boldsymbol\beta}_{(i)}
+$$
+
+estimé après retrait de l'observation $i$.
+
+Si ces deux vecteurs sont très différents, l'observation est influente.
+
+L'influence est donc une propriété directement liée à la **sensibilité de l'ajustement** à une observation.
+
+## La distance de Cook
+
+La distance de Cook fournit une mesure synthétique de cette influence.
+
+Elle peut être exprimée à partir du changement global des valeurs prédites lorsqu'une observation est retirée. Une formulation est
+
+$$
+D_i
+=
+\frac{
+\sum_{j=1}^{n}
+(\hat y_j-\hat y_{j(i)})^2
+}{
+(p+1)s^2
+},
+$$
+
+où $\hat y_{j(i)}$ représente la prédiction obtenue à partir du modèle estimé sans l'observation $i$.
+
+La distance de Cook mesure donc à quel point l'ensemble de l'ajustement changerait si cette observation n'était pas présente.
+
+## Une autre expression de Cook
+
+La distance de Cook peut aussi être reliée au résidu et au levier :
+
+$$
+D_i
+=
+\frac{e_i^2}{(p+1)s^2}
+\frac{h_{ii}}{(1-h_{ii})^2},
+$$
+
+selon la convention utilisée pour le nombre de paramètres.
+
+Cette expression montre directement pourquoi une observation devient influente.
+
+La distance augmente lorsque le résidu est grand, lorsque le levier est élevé, ou lorsque les deux sont simultanément importants.
+
+Cook combine donc les deux dimensions fondamentales étudiées précédemment.
+
+## Le repère 4/n
+
+Dans **multreg**, un repère heuristique courant est utilisé :
+
+$$
+D_i>\frac{4}{n}.
+$$
+
+Les observations dépassant cette valeur méritent une inspection plus attentive.
+
+Comme tous les seuils diagnostiques de ce type, $4/n$ n'est pas une frontière théorique entre observations acceptables et inacceptables.
+
+Sa valeur diminue lorsque $n$ augmente. Dans un grand échantillon, plusieurs observations peuvent donc dépasser ce repère tout en ayant une influence relativement modeste.
+
+Il faut examiner la distribution complète des distances de Cook et repérer les cas qui se distinguent nettement des autres.
+
+## Pourquoi Cook n'est pas un test de suppression
+
+Une grande distance de Cook signifie essentiellement :
+
+> Si cette observation était retirée, l'ajustement changerait sensiblement.
+
+Cela ne signifie pas :
+
+> Cette observation doit être retirée.
+
+Une observation influente peut représenter une partie rare mais réelle de la population. La supprimer pourrait rendre l'échantillon artificiellement plus homogène et modifier la population à laquelle les conclusions s'appliquent.
+
+Le diagnostic appelle donc une **enquête**, pas une suppression automatique.
+
+## Le graphique de la distance de Cook
+
+Dans **multreg**, le graphique de Cook permet de comparer visuellement les observations.
+
+![Graphique de la **distance de Cook** de l'onglet Diagnostics > Points Influents, une observation par point, avec le repère heuristique $4/n$.](images/multreg-chap08-cook.png){#fig-cook width="80%"}
+
+La @fig-cook montre la forme habituelle de ce graphique : la plupart des observations se regroupent près de zéro, avec parfois quelques cas nettement plus élevés.
+
+Ce graphique est souvent plus informatif qu'une lecture mécanique du seuil.
+
+Une observation dont la distance de Cook est nettement plus grande que toutes les autres mérite une attention particulière même si aucun seuil universel ne peut déterminer à lui seul ce qu'il faut faire.
+
+Inversement, si de nombreuses observations se situent légèrement autour d'un repère heuristique sans qu'aucune ne se détache, la situation est différente.
+
+La forme globale de la distribution des influences compte.
+
+## Le graphique levier × résidu studentisé
+
+**multreg** présente également un graphique combinant le levier et le résidu studentisé.
+
+![Graphique combiné **levier × résidu studentisé** de l'onglet Diagnostics > Points Influents, permettant de distinguer les profils d'observations atypiques.](images/multreg-chap08-levier-residu.png){#fig-levier-residu width="80%"}
+
+La @fig-levier-residu illustre les quatre quadrants formés par ces deux axes : levier faible ou fort, résidu petit ou grand.
+
+Ce graphique permet de distinguer plusieurs profils.
+
+Une observation proche du centre horizontal mais très éloignée verticalement possède surtout un grand résidu.
+
+Une observation très éloignée horizontalement mais proche de zéro verticalement possède surtout un fort levier.
+
+Une observation éloignée dans les deux directions combine fort levier et grand résidu et mérite généralement l'attention la plus immédiate.
+
+Cette représentation est pédagogiquement très utile parce qu'elle montre que « cas atypique » n'est pas une catégorie unique.
+
+## Quatre profils typiques
+
+On peut résumer les situations de la façon suivante :
+
+| Résidu | Levier | Interprétation générale |
+|---|---|---|
+| faible | faible | observation ordinaire |
+| élevé | faible | réponse mal prédite, influence souvent limitée |
+| faible | élevé | configuration inhabituelle de $X$, mais cohérente avec le modèle |
+| élevé | élevé | observation potentiellement très influente |
+
+Cette grille est conceptuelle. La distance de Cook et l'examen du modèle permettent ensuite de préciser l'influence réelle.
+
+## Une observation peut influencer certains coefficients plus que d'autres
+
+La distance de Cook résume l'effet global d'une observation sur l'ajustement.
+
+Mais une observation peut modifier fortement un coefficient particulier et peu les autres.
+
+Par exemple, un cas extrême surtout sur $X_3$ peut avoir une influence particulière sur l'estimation de
+
+$$
+\beta_3.
+$$
+
+Dans une analyse approfondie, on peut comparer les coefficients avec et sans l'observation ou utiliser des diagnostics spécifiques comme les DFBETAS.
+
+**multreg** conserve volontairement une approche plus légère et pédagogique en mettant l'accent sur les résidus studentisés, le levier et Cook. Ces trois mesures suffisent déjà à comprendre les mécanismes fondamentaux de l'influence.
+
+## Le lien avec la colinéarité
+
+Les points influents et la colinéarité sont des problèmes distincts, mais ils peuvent interagir.
+
+Dans un modèle fortement colinéaire, les coefficients sont déjà sensibles à de petites variations dans les données. Une observation particulière peut alors contribuer davantage à leur instabilité.
+
+Inversement, une observation inhabituelle dans l'espace des prédicteurs peut modifier les corrélations observées entre variables et donc certains diagnostics de colinéarité.
+
+Il peut être utile de comparer les résultats avant et après examen d'un cas influent, non pour justifier automatiquement son retrait, mais pour comprendre la sensibilité du modèle.
+
+## Le lien avec les postulats
+
+Une observation influente peut également affecter les diagnostics du chapitre précédent.
+
+Un grand résidu peut contribuer à la non-normalité apparente du QQ plot.
+
+Une observation extrême peut modifier l'apparence du graphique résidus-valeurs prédites.
+
+Quelques cas particuliers peuvent même influencer certains tests de spécification ou d'hétéroscédasticité.
+
+Lorsqu'un diagnostic global semble problématique, il est donc utile de vérifier si le phénomène est diffus dans l'ensemble des données ou concentré dans quelques observations.
+
+## Cas multivariés : une autre perspective
+
+Le diagnostic **Cas multivariés** de **multreg** se concentre sur l'espace des prédicteurs.
+
+La question devient :
+
+> Cette combinaison de valeurs de $X_1,\ldots,X_p$ est-elle inhabituelle relativement aux autres observations?
+
+Une observation peut ne pas être extrêmement élevée ou faible sur une variable prise isolément, mais présenter une combinaison très rare de valeurs.
+
+C'est précisément ce que la distance de Mahalanobis permet de détecter.
+
+## Pourquoi les analyses univariées ne suffisent pas
+
+Supposons deux prédicteurs fortement corrélés positivement.
+
+Dans la majorité des observations, une grande valeur de $X_1$ s'accompagne d'une grande valeur de $X_2$.
+
+Considérons maintenant un cas présentant :
+
+$$
+X_1=+1.5\ \text{écart-type}
+$$
+
+et
+
+$$
+X_2=-1.5\ \text{écart-type}.
+$$
+
+Aucune valeur n'est nécessairement extrême prise séparément.
+
+Mais leur combinaison peut être très inhabituelle si $X_1$ et $X_2$ sont normalement fortement positivement reliés.
+
+Une méthode multivariée doit donc tenir compte non seulement des écarts au centre, mais aussi des corrélations entre variables.
+
+## La distance euclidienne ne suffit pas
+
+Une distance euclidienne standardisée pourrait mesurer
+
+$$
+d_i^2
+=
+\sum_{j=1}^{p}z_{ij}^2.
+$$
+
+Cette mesure tient compte de l'échelle des variables, mais elle traite les dimensions comme si elles étaient indépendantes.
+
+Lorsque les prédicteurs sont corrélés, certaines directions de l'espace sont beaucoup plus courantes que d'autres.
+
+Une distance appropriée doit donc intégrer la covariance entre variables.
+
+C'est le rôle de la distance de Mahalanobis [@mahalanobis1936].
+
+## La distance de Mahalanobis
+
+Pour une observation représentée par le vecteur
+
+$$
+\mathbf x_i,
+$$
+
+la distance de Mahalanobis au centre multivarié est
+
+$$
+D_{M,i}^2
+=
+(\mathbf x_i-\bar{\mathbf x})'
+\mathbf S^{-1}
+(\mathbf x_i-\bar{\mathbf x}),
+$$
+
+où
+
+$$
+\bar{\mathbf x}
+$$
+
+est le vecteur des moyennes et
+
+$$
+\mathbf S
+$$
+
+la matrice de covariance des prédicteurs.
+
+Cette formule mesure la distance au centre tout en tenant compte de la dispersion et des corrélations entre les variables.
+
+## Pourquoi la covariance change-t-elle la notion de distance?
+
+Supposons que $X_1$ et $X_2$ soient fortement corrélés positivement.
+
+Se déplacer simultanément vers de grandes valeurs de $X_1$ et de $X_2$ suit une direction naturellement fréquente dans les données.
+
+Se déplacer vers une grande valeur de $X_1$ et une faible valeur de $X_2$ suit au contraire une direction beaucoup plus rare.
+
+Deux observations peuvent donc avoir la même distance euclidienne au centre mais des distances de Mahalanobis très différentes.
+
+Mahalanobis mesure ainsi l'éloignement **relativement à la forme réelle du nuage multivarié**.
+
+## Lien entre Mahalanobis et levier
+
+Le levier et la distance de Mahalanobis sont étroitement liés.
+
+Dans une régression avec constante, le levier d'une observation peut être exprimé sous une forme reliée à sa distance de Mahalanobis dans l'espace des prédicteurs :
+
+$$
+h_{ii}
+=
+\frac{1}{n}
++
+\frac{D_{M,i}^2}{n-1},
+$$
+
+lorsque $D_M^2$ est calculé avec les conventions usuelles d'échantillon.
+
+Cette relation montre que les deux mesures décrivent fondamentalement la position de l'observation parmi les $X$.
+
+Le levier est formulé dans la géométrie de la régression; Mahalanobis dans celle de la distance multivariée.
+
+## Pourquoi conserver les deux diagnostics?
+
+Même s'ils sont reliés, ils servent des objectifs pédagogiques différents.
+
+Le levier s'intègre naturellement à l'étude de l'influence parce qu'il se combine avec le résidu dans la distance de Cook.
+
+Mahalanobis permet de mettre explicitement l'accent sur la notion de **cas multivarié inhabituel**, indépendamment de la valeur de $Y$.
+
+Cette séparation aide à comprendre qu'une observation peut être remarquable avant même d'examiner sa réponse.
+
+## Référence chi carré
+
+Sous certaines conditions, notamment une structure multivariée approximativement normale des prédicteurs, la distance de Mahalanobis au carré peut être comparée à une distribution du chi carré avec un nombre de degrés de liberté correspondant au nombre de prédicteurs :
+
+$$
+D_M^2
+\sim
+\chi_p^2.
+$$
+
+Cette approximation fournit un repère pour déterminer si une observation est particulièrement éloignée du centre multivarié.
+
+Dans **multreg**, la référence utilisée correspond au quantile de **97.5 %** de cette distribution.
+
+Autrement dit, on compare la distance observée à
+
+$$
+\chi^2_{p,\,0.975}.
+$$
+
+![Sous-onglet **Diagnostics > Cas multivariés** : tableau des distances de Mahalanobis avec le seuil de référence, et graphique correspondant.](images/multreg-chap08-mahalanobis.png){#fig-mahalanobis width="85%"}
+
+La @fig-mahalanobis montre la forme combinée de ce diagnostic : un résumé chiffré des observations dépassant le repère, accompagné du graphique correspondant.
+
+## Que signifie dépasser la référence?
+
+Une observation dont
+
+$$
+D_M^2
+>
+\chi^2_{p,\,0.975}
+$$
+
+se trouve dans une région relativement inhabituelle de l'espace multivarié selon cette référence.
+
+Cela signifie :
+
+> Cette combinaison de valeurs des prédicteurs mérite d'être examinée.
+
+Cela ne signifie pas :
+
+> Cette observation est erronée et doit être supprimée.
+
+Avec un seuil de 97.5 %, quelques dépassements peuvent d'ailleurs apparaître naturellement dans un échantillon suffisamment grand.
+
+## Pourquoi 97.5 % n'est pas une frontière absolue
+
+Si les conditions de référence étaient parfaitement satisfaites, une proportion non nulle d'observations dépasserait malgré tout ce quantile.
+
+Avec
+
+$$
+n=500,
+$$
+
+on ne devrait donc pas être surpris de voir plusieurs cas au-delà d'un repère de queue relativement exigeant.
+
+De plus, les distances utilisent des paramètres estimés à partir de l'échantillon, et les prédicteurs réels ne suivent pas toujours une distribution multivariée normale.
+
+Le quantile sert donc d'**outil de repérage**, pas de procédure automatique d'exclusion.
+
+## Cas multivarié ≠ cas influent
+
+Une grande distance de Mahalanobis indique une position inhabituelle dans l'espace des prédicteurs.
+
+Mais si l'observation suit parfaitement la relation entre $X$ et $Y$, son résidu peut être faible.
+
+Elle peut alors avoir un fort levier sans produire une distance de Cook particulièrement grande.
+
+Inversement, une observation peut avoir un grand résidu tout en étant située près du centre des prédicteurs et donc avoir une distance de Mahalanobis modeste.
+
+Il faut donc conserver séparément les notions de **position**, **erreur de prédiction** et **influence**.
+
+## Exemple conceptuel
+
+Imaginons trois observations.
+
+### Observation A
+
+Elle possède des valeurs de prédicteurs ordinaires, mais sa valeur de $Y$ est très élevée relativement à la prédiction.
+
+On pourrait observer :
+
+$$
+|r_i|>2,
+$$
+
+mais un levier faible et une distance de Mahalanobis faible.
+
+Il s'agit surtout d'un cas atypique sur la réponse.
+
+### Observation B
+
+Elle possède une combinaison très inhabituelle de prédicteurs, mais sa valeur de $Y$ suit exactement la tendance du modèle.
+
+On pourrait observer :
+
+- Mahalanobis élevé;
+- levier élevé;
+- petit résidu;
+- Cook modéré ou faible.
+
+Il s'agit surtout d'un cas inhabituel dans l'espace des $X$.
+
+### Observation C
+
+Elle possède une combinaison inhabituelle de prédicteurs et une valeur de $Y$ qui s'écarte fortement de la relation.
+
+On pourrait observer :
+
+- Mahalanobis élevé;
+- levier élevé;
+- grand résidu studentisé;
+- grande distance de Cook.
+
+C'est le profil le plus susceptible d'exercer une influence importante sur l'ajustement.
+
+## Pourquoi les points influents sont-ils importants pour l'interprétation?
+
+Supposons que le modèle complet produise
+
+$$
+b_2=0.60.
+$$
+
+Si le retrait d'une seule observation conduit à
+
+$$
+b_2=0.25,
+$$
+
+la conclusion sur la relation conditionnelle de $X_2$ avec $Y$ dépend fortement de ce cas.
+
+Cela ne rend pas automatiquement le coefficient de 0.60 incorrect.
+
+Mais il devient essentiel de comprendre pourquoi cette observation possède autant d'influence et de reconnaître la sensibilité de la conclusion.
+
+Une analyse qui ignore cette dépendance donnerait une impression de stabilité que les données ne justifient pas.
+
+## Influence et significativité
+
+Une observation influente peut également modifier une valeur de $p$.
+
+Par exemple, un coefficient peut être significatif avec toutes les observations et non significatif après retrait d'un cas influent.
+
+Il serait incorrect de choisir arbitrairement la version qui produit le résultat souhaité.
+
+La bonne question est plutôt :
+
+> Pourquoi l'inférence est-elle si sensible à cette observation?
+
+Cette sensibilité constitue elle-même un résultat important.
+
+## Analyse de sensibilité
+
+Lorsqu'un cas influent est identifié et qu'il existe une raison légitime de s'interroger sur son rôle, une stratégie utile consiste à comparer les résultats avec et sans ce cas.
+
+Cette comparaison est une **analyse de sensibilité**.
+
+Elle ne suppose pas nécessairement que le modèle sans l'observation est préférable.
+
+Elle permet de répondre à une question plus transparente :
+
+> Nos conclusions dépendent-elles fortement de cette observation?
+
+Si les résultats sont similaires, la conclusion est robuste à son retrait.
+
+S'ils changent substantiellement, cette dépendance doit être comprise et rapportée.
+
+## Vérifier les données avant d'interpréter
+
+Lorsqu'une observation est signalée, la première étape pratique est souvent très simple : vérifier les données originales.
+
+Une valeur peut provenir d'une erreur de saisie, d'un problème de codage, d'une unité différente ou d'une importation incorrecte.
+
+Si une erreur vérifiable est identifiée, la correction est justifiée parce qu'on corrige la donnée, non parce qu'elle était influente.
+
+Si la valeur est exacte, le diagnostic devient une question statistique et substantielle.
+
+Cette distinction est essentielle.
+
+## Une observation valide ne doit pas être punie parce qu'elle est intéressante
+
+Les observations influentes sont parfois précisément celles qui contiennent le plus d'information sur certaines régions de l'espace des prédicteurs.
+
+Une personne présentant une combinaison rare mais réelle de caractéristiques n'est pas une erreur statistique.
+
+Supprimer systématiquement les cas inhabituels peut produire un échantillon artificiellement homogène et réduire la portée des conclusions.
+
+Le diagnostic doit donc protéger l'analyse contre les erreurs et les dépendances excessives, sans éliminer la diversité réelle des données.
+
+::: {.callout-warning title="Ne jamais supprimer pour améliorer les résultats"}
+Une observation ne doit pas être retirée simplement parce qu'elle augmente une valeur de $p$, réduit un $R^2$, change le signe d'un coefficient ou détériore un diagnostic. Toute exclusion doit reposer sur une justification indépendante et défendable.
+:::
+
+## Le contexte substantiel compte
+
+Supposons qu'une observation à fort levier corresponde au seul participant très âgé d'un échantillon.
+
+Si la population cible inclut réellement cet âge, le cas peut être scientifiquement important.
+
+Si, au contraire, l'étude avait explicitement pour population des adultes de 18 à 35 ans et que l'âge de 72 ans résulte d'une erreur de recrutement ou de saisie, la situation est différente.
+
+La statistique identifie l'observation inhabituelle. Le contexte détermine ce qu'elle signifie.
+
+## Les données simulées offrent un avantage particulier
+
+Dans **multreg**, les données simulées permettent d'étudier les diagnostics dans un contexte où le mécanisme générateur est connu.
+
+On peut examiner si un cas signalé par Cook ou Mahalanobis correspond simplement à une réalisation rare du processus simulé.
+
+Cette situation est pédagogiquement précieuse : une observation peut être extrême tout en ayant été générée exactement selon les mêmes règles que toutes les autres.
+
+Cela démontre directement qu'**inhabituel ne signifie pas erroné**.
+
+## Un cas rare peut être parfaitement légitime
+
+Même dans une distribution normale, les valeurs éloignées du centre ont une probabilité non nulle.
+
+Dans un grand échantillon, on s'attend donc à observer quelques cas relativement extrêmes.
+
+Le même principe vaut en dimension multiple.
+
+Une grande distance de Mahalanobis peut représenter une observation rare mais parfaitement compatible avec le processus générateur.
+
+Le diagnostic sert à attirer l'attention sur elle, pas à contester automatiquement son existence.
+
+## Taille d'échantillon et nombre de cas signalés
+
+Les seuils heuristiques doivent toujours être interprétés en fonction de $n$.
+
+Avec
+
+$$
+n=50,
+$$
+
+un ou deux cas inhabituels peuvent représenter une fraction importante de l'information disponible.
+
+Avec
+
+$$
+n=1000,
+$$
+
+on s'attend naturellement à rencontrer davantage d'observations dans les queues des distributions.
+
+Le nombre absolu de cas dépassant un seuil ne suffit donc pas à évaluer la gravité d'une situation.
+
+Il faut considérer leur influence réelle et leur position relative dans l'ensemble des données.
+
+## Nombre de prédicteurs et levier
+
+Le levier moyen augmente avec le nombre de paramètres :
+
+$$
+\bar h=\frac{p+1}{n}.
+$$
+
+À taille d'échantillon constante, ajouter des prédicteurs augmente donc le levier moyen.
+
+Cette propriété rappelle qu'un modèle complexe consomme davantage d'information géométrique dans l'échantillon.
+
+Lorsque $p$ devient grand relativement à $n$, il devient plus difficile de disposer d'un grand nombre d'observations vraiment centrales dans l'espace des prédicteurs.
+
+L'interprétation des seuils de levier doit donc toujours tenir compte du nombre de prédicteurs.
+
+## Dimension et distance de Mahalanobis
+
+La distance de Mahalanobis dépend également du nombre de dimensions.
+
+Avec davantage de prédicteurs, l'espace multivarié devient plus complexe et la référence chi carré utilise davantage de degrés de liberté.
+
+On ne peut donc pas comparer directement une distance de Mahalanobis obtenue avec deux prédicteurs à une distance obtenue avec dix prédicteurs sans tenir compte de cette différence.
+
+La référence
+
+$$
+\chi^2_{p,0.975}
+$$
+
+s'ajuste précisément au nombre de variables considéré.
+
+## Colinéarité et Mahalanobis
+
+La formule de Mahalanobis contient
+
+$$
+\mathbf S^{-1}.
+$$
+
+Lorsque les prédicteurs sont très fortement colinéaires, la matrice de covariance devient proche de la singularité.
+
+Cette situation peut rendre l'analyse géométrique plus délicate, ce qui rejoint les problèmes étudiés au chapitre sur la colinéarité.
+
+Il existe donc une relation profonde entre les deux diagnostics : la colinéarité décrit des directions contenant très peu de variation, tandis que Mahalanobis mesure l'éloignement d'une observation en tenant compte précisément de ces directions.
+
+Une observation située dans une direction où la variation habituelle est très faible peut obtenir une grande distance de Mahalanobis même si ses valeurs individuelles ne semblent pas extrêmes.
+
+## Le piège de l'étiquetage automatique
+
+Il est tentant de produire une colonne « outlier = oui/non » à partir d'un seuil.
+
+Cette présentation donne une impression de certitude que les diagnostics ne possèdent pas.
+
+Une observation située à
+
+$$
+|r|=2.01
+$$
+
+n'est pas qualitativement différente d'une observation à
+
+$$
+|r|=1.99.
+$$
+
+De même,
+
+$$
+D_i=4.1/n
+$$
+
+n'est pas soudainement problématique alors que
+
+$$
+D_i=3.9/n
+$$
+
+serait rassurant.
+
+Les seuils sont utiles pour le repérage; l'interprétation doit rester continue.
+
+## Une démarche intégrée dans multreg
+
+Une bonne lecture du diagnostic **Points influents** peut commencer par les résidus studentisés.
+
+Repérez les observations dont la réponse est particulièrement mal prédite.
+
+Examinez ensuite le levier. Ces observations sont-elles également inhabituelles dans l'espace des prédicteurs?
+
+Consultez la distance de Cook pour déterminer si cette combinaison se traduit réellement par une influence importante sur l'ajustement.
+
+Utilisez enfin le graphique levier × résidu studentisé pour visualiser la nature du cas et le graphique de Cook pour voir s'il se distingue nettement de l'ensemble.
+
+Passez ensuite au diagnostic **Cas multivariés** pour examiner plus directement les configurations inhabituelles de prédicteurs.
+
+## Une grille de lecture
+
+Pour chaque observation signalée, cinq questions sont utiles.
+
+### La réponse est-elle mal prédite?
+
+Examinez le résidu studentisé.
+
+### La configuration des prédicteurs est-elle inhabituelle?
+
+Examinez le levier et la distance de Mahalanobis.
+
+### L'observation modifie-t-elle sensiblement l'ajustement?
+
+Examinez la distance de Cook.
+
+### La donnée est-elle exacte?
+
+Retournez à la source des données lorsque cela est possible.
+
+### La conclusion dépend-elle de cette observation?
+
+Si nécessaire, réalisez une analyse de sensibilité et comparez les résultats avec et sans le cas, en expliquant clairement pourquoi cette comparaison est effectuée.
+
+## Une activité : distinguer résidu et levier
+
+Dans **multreg**, générez un jeu de données avec plusieurs prédicteurs et ajustez le modèle complet.
+
+Ouvrez **Diagnostics > Points influents**.
+
+Repérez d'abord une observation ayant un résidu studentisé relativement grand mais un levier modeste.
+
+Repérez ensuite, si possible, une observation à levier élevé mais dont le résidu est faible.
+
+Comparez leurs distances de Cook.
+
+L'objectif est de constater empiriquement qu'un grand résidu et un fort levier représentent deux formes différentes d'atypicité.
+
+## Une activité : Cook et combinaison des diagnostics
+
+Examinez les observations ayant les plus grandes distances de Cook.
+
+Pour chacune, notez :
+
+- le résidu studentisé;
+- le levier;
+- la distance de Cook.
+
+Demandez-vous si l'influence élevée provient principalement d'un grand résidu, d'un fort levier ou de la combinaison des deux.
+
+Le graphique levier × résidu studentisé permet de répondre visuellement à cette question.
+
+Cette activité transforme la distance de Cook d'un nombre abstrait en une synthèse de mécanismes compréhensibles.
+
+## Une activité : Mahalanobis et corrélations entre prédicteurs
+
+Choisissez un scénario où les prédicteurs sont assez fortement reliés.
+
+Examinez la matrice des relations dans **Données > Statistiques descriptives**, puis le diagnostic **Cas multivariés**.
+
+Repérez une observation dont la distance de Mahalanobis est élevée.
+
+Examinez ses valeurs de prédicteurs.
+
+Sont-elles toutes individuellement extrêmes? Il est possible que non.
+
+Cherchez plutôt si leur **combinaison** est inhabituelle compte tenu des relations habituelles entre les variables.
+
+Cette activité montre ce qu'un diagnostic multivarié ajoute à l'examen variable par variable.
+
+## Une activité : relation entre Mahalanobis et levier
+
+Pour les mêmes observations, comparez les cas ayant une grande distance de Mahalanobis et ceux ayant un levier élevé.
+
+Les deux listes devraient présenter une forte correspondance parce que les mesures sont mathématiquement reliées.
+
+Demandez-vous ensuite pourquoi certaines de ces observations n'ont pas une grande distance de Cook.
+
+La réponse devrait conduire naturellement au résidu : être loin dans l'espace des prédicteurs donne le **potentiel** d'influencer le modèle, mais l'influence dépend aussi de la cohérence de la valeur de $Y$ avec la relation ajustée.
+
+## Une activité : répétition de la simulation
+
+Générez plusieurs échantillons à partir de paramètres identiques.
+
+Notez à chaque répétition les observations qui dépassent les repères de résidu, levier, Cook ou Mahalanobis.
+
+Vous constaterez que des cas signalés peuvent apparaître même lorsque toutes les observations proviennent du même mécanisme générateur.
+
+Cette expérience illustre deux idées importantes :
+
+- les diagnostics sont eux-mêmes soumis à la variabilité d'échantillonnage;
+- un cas rare n'est pas nécessairement un cas invalide.
+
+## Une activité : taille d'échantillon
+
+Comparez un petit et un grand échantillon.
+
+Dans le grand échantillon, il est probable que davantage d'observations atteignent des régions relativement extrêmes simplement parce que davantage de cas sont observés.
+
+Mais l'influence individuelle d'un point peut aussi être moins dominante lorsque l'information totale est abondante.
+
+La relation entre taille d'échantillon et influence n'est donc pas résumée par « plus de données = plus d'outliers ». Il faut distinguer la fréquence des valeurs rares de leur poids sur l'ajustement.
+
+## Que rapporter dans une analyse?
+
+Une présentation sérieuse des diagnostics ne nécessite pas de dresser une longue liste de toutes les observations ayant franchi un seuil heuristique.
+
+Il est généralement plus utile d'indiquer si des observations particulièrement influentes ont été détectées, quels diagnostics ont motivé leur examen et si les conclusions sont sensibles à leur présence.
+
+Si une observation a été exclue, la raison doit être explicitement documentée.
+
+Une formulation comme
+
+> « Le cas 37 a été supprimé parce que sa distance de Cook était élevée »
+
+est insuffisante.
+
+Une justification devrait préciser la nature du problème : erreur de saisie vérifiée, non-appartenance à la population cible, mesure invalide ou autre raison indépendante du résultat statistique recherché.
+
+## Que faire si le cas est valide et influent?
+
+Si l'observation est valide et appartient à la population étudiée, sa forte influence est une propriété réelle de l'échantillon.
+
+Plusieurs stratégies sont alors possibles.
+
+On peut conserver le cas et signaler la sensibilité du modèle.
+
+On peut présenter une analyse de sensibilité avec et sans l'observation, sans prétendre que l'une des deux analyses est automatiquement « correcte ».
+
+On peut aussi examiner si le modèle est mal spécifié dans la région où se trouve cette observation.
+
+Dans certains contextes, des méthodes robustes peuvent être envisagées. Elles dépassent toutefois l'objectif de **multreg**, centré sur la régression linéaire multiple classique.
+
+## Influence n'est pas causalité
+
+Une observation très influente sur un coefficient ne fournit aucune preuve supplémentaire que ce coefficient représente un effet causal.
+
+L'influence est une propriété de l'estimation dans l'échantillon.
+
+Cette distinction peut sembler évidente, mais elle rejoint un thème central du manuel : ni l'ordre hiérarchique, ni la stabilité d'un coefficient, ni un diagnostic parfait ne transforment automatiquement une association conditionnelle en effet causal.
+
+Les diagnostics nous renseignent sur la qualité et la sensibilité de l'ajustement, pas sur l'identification causale.
+
+## Des diagnostics à l'analyse complète
+
+À ce stade, tous les grands éléments de l'analyse de régression multiple ont été étudiés séparément.
+
+Nous avons examiné :
+
+- la construction et la simulation des données;
+- le modèle complet;
+- les différentes mesures de contribution des prédicteurs;
+- la régression hiérarchique;
+- la colinéarité;
+- les postulats;
+- les points influents et les cas multivariés.
+
+L'étape suivante consiste à réunir ces éléments dans une **analyse complète et cohérente**.
+
+Le chapitre suivant proposera un exemple détaillé reproductible dans **multreg**. L'objectif ne sera pas simplement de parcourir les sorties dans l'ordre où elles apparaissent à l'écran, mais de montrer comment construire un raisonnement statistique : comprendre les données, ajuster le modèle, interpréter les contributions, examiner les diagnostics, puis formuler des conclusions proportionnées à ce que l'analyse permet réellement d'affirmer.
+
+::: {.callout-warning title="Pièges classiques"}
+- Conclure qu'une observation est influente à partir d'un seul indicateur (résidu ou levier élevé) sans vérifier la distance de Cook.
+- Traiter un dépassement de seuil (|r| > 2, $D_i$ > 4/n, ou le quantile de Mahalanobis) comme une frontière absolue plutôt qu'un repère continu, surtout dans un grand échantillon où plusieurs cas dépassent naturellement ces repères.
+- Supprimer une observation influente uniquement parce qu'elle modifie un résultat (change un signe, réduit un $R^2$, fait perdre la significativité d'un coefficient), sans justification indépendante du résultat statistique recherché.
+- Examiner les prédicteurs un à un pour repérer un cas multivarié inhabituel, alors qu'une combinaison de valeurs individuellement ordinaires peut être très rare compte tenu des corrélations entre variables.
+- Interpréter une forte influence sur un coefficient comme une preuve supplémentaire que ce coefficient représente un effet causal.
+:::
+
+## À retenir
+
+Un grand résidu, un fort levier, une grande distance de Cook et une grande distance de Mahalanobis ne désignent pas la même propriété.
+
+Le **résidu studentisé** mesure à quel point la valeur observée de $Y$ s'écarte de la prédiction relativement à la variabilité attendue. Un repère comme
+
+$$
+|r_i|>2
+$$
+
+sert à attirer l'attention, non à déclarer automatiquement une observation invalide.
+
+Le **levier** mesure la position de l'observation dans l'espace des prédicteurs. Il dépend des $X$, pas directement de $Y$. Un repère de type
+
+$$
+h_i>\frac{2p}{n}
+$$
+
+permet d'identifier les configurations de prédicteurs particulièrement éloignées.
+
+La **distance de Cook** mesure l'influence globale d'une observation sur l'ajustement. Elle devient importante lorsqu'un cas combine un résidu appréciable et un levier élevé. Le repère
+
+$$
+D_i>\frac{4}{n}
+$$
+
+est heuristique et ne constitue jamais une règle de suppression.
+
+La **distance de Mahalanobis**
+
+$$
+D_{M,i}^2
+=
+(\mathbf x_i-\bar{\mathbf x})'
+\mathbf S^{-1}
+(\mathbf x_i-\bar{\mathbf x})
+$$
+
+mesure l'éloignement multivarié dans l'espace des prédicteurs en tenant compte de leurs variances et covariances. Dans **multreg**, elle est comparée à une référence du chi carré au quantile de 97.5 %.
+
+Mahalanobis et levier sont étroitement reliés, mais leur présentation séparée aide à distinguer le diagnostic multivarié de la notion d'influence.
+
+Une observation inhabituelle n'est pas nécessairement erronée. Une observation influente n'est pas nécessairement à supprimer. Un diagnostic doit conduire à vérifier les données, comprendre le rôle du cas et, si nécessaire, évaluer la sensibilité des conclusions.
+
+Avec les données simulées de **multreg**, cette distinction devient particulièrement claire : un cas peut être rare et influent tout en ayant été généré exactement selon le même mécanisme que toutes les autres observations.
+
+Le prochain chapitre réunira maintenant l'ensemble de ces outils dans un **exemple complet d'analyse de régression multiple**.
+
+## Erreurs fréquentes
+
+| Erreur fréquente | Pourquoi c'est trompeur | Ce qu'il faut faire à la place |
+|---|---|---|
+| Conclure qu'un grand résidu studentisé rend une observation influente | Un grand résidu accompagné d'un faible levier a souvent un effet limité sur les coefficients | Examiner la distance de Cook, qui combine résidu et levier |
+| Conclure qu'un fort levier rend une observation problématique | Un fort levier avec un petit résidu est cohérent avec le modèle et peut même être une information précieuse | Vérifier si le résidu associé est également important avant de s'inquiéter |
+| Traiter les seuils (|r| > 2, $D_i$ > 4/n) comme des règles de suppression automatique | Ce sont des repères heuristiques; dans un grand échantillon, plusieurs cas les dépassent naturellement | Examiner la distribution complète des mesures et repérer les cas qui se distinguent nettement, pas seulement ceux qui franchissent un seuil |
+| Repérer un cas multivarié inhabituel en examinant chaque prédicteur séparément | Une combinaison de valeurs individuellement ordinaires peut être très rare si les prédicteurs sont corrélés | Utiliser la distance de Mahalanobis, qui tient compte des corrélations entre prédicteurs |
+| Supprimer une observation influente parce qu'elle modifie un résultat souhaité | Cette pratique transforme le diagnostic en outil de sélection opportuniste des résultats | Documenter une raison indépendante du résultat (erreur vérifiée, non-appartenance à la population cible) avant toute exclusion |
+
+## Quiz
+
+::: {.callout-note title="Question 1 — numérique"}
+Dans un modèle à $p = 3$ prédicteurs avec $n = 200$ observations, quel est le repère heuristique de levier ($2p/n$) et le repère heuristique de la distance de Cook ($4/n$)?
+
+::: {.callout-tip title="Réponse" collapse="true"}
+Levier : $2 \times 3 / 200 = 0{,}03$. Distance de Cook : $4/200 = 0{,}02$.
+:::
+:::
+
+::: {.callout-note title="Question 2 — vrai ou faux"}
+Une observation ayant un fort levier a nécessairement une forte influence sur les coefficients du modèle.
+
+::: {.callout-tip title="Réponse" collapse="true"}
+**Faux.** Le levier mesure seulement le potentiel d'une observation à influencer l'ajustement, en fonction de sa position dans l'espace des prédicteurs. Si l'observation est parfaitement cohérente avec la relation suivie par les autres données (petit résidu), son influence réelle, mesurée par la distance de Cook, peut rester faible.
+:::
+:::
+
+::: {.callout-note title="Question 3 — diagnostic de scénario"}
+Un analyste retire une observation de son échantillon parce que sa distance de Cook est la plus élevée du jeu de données, et rapporte simplement : « Le cas 42 a été supprimé parce que sa distance de Cook était élevée. » Le coefficient d'intérêt devient alors statistiquement significatif, alors qu'il ne l'était pas avec l'observation complète. Que peut-on dire de cette pratique?
+
+::: {.callout-tip title="Réponse" collapse="true"}
+Cette pratique est problématique à deux niveaux. D'abord, une distance de Cook élevée signale seulement qu'il faut **enquêter** sur l'observation — ce n'est pas en soi une raison de suppression. Ensuite, et surtout, la justification rapportée n'est pas indépendante du résultat recherché : supprimer un cas précisément parce que son retrait rend un coefficient significatif transforme le diagnostic en outil de sélection opportuniste des résultats. Une exclusion défendable exigerait une raison établie indépendamment de son effet sur la significativité — par exemple une erreur de saisie vérifiée ou une non-appartenance démontrée à la population étudiée — et devrait être rapportée explicitement, accompagnée idéalement d'une analyse de sensibilité montrant les résultats avec et sans le cas.
+:::
+:::

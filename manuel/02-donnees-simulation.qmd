@@ -1,0 +1,608 @@
+# Données et simulation
+
+La régression multiple est généralement appliquée à un échantillon de données observées, alors que les questions statistiques portent sur des relations qui dépassent cet échantillon particulier. Cette distinction entre **population** et **échantillon** est fondamentale. Les coefficients calculés par une régression, les corrélations observées ou la valeur de $R^2$ sont des statistiques d'échantillon : ils varient d'un échantillon à l'autre, même lorsque le mécanisme qui produit les données demeure exactement le même.
+
+La simulation rend cette distinction particulièrement visible. Dans **multreg**, il est possible de définir un mécanisme générateur, de produire un échantillon à partir de ce mécanisme, puis de comparer ce qui était vrai au moment de la génération avec ce qui est effectivement observé dans les données. Cette possibilité donne accès à une information que l'on ne possède généralement pas avec des données réelles : les paramètres de population utilisés pour produire l'échantillon sont connus.
+
+Ce chapitre présente le fonctionnement conceptuel du générateur de **multreg** et montre comment l'utiliser pour comprendre la variabilité d'échantillonnage, les relations entre prédicteurs, les effets directs et indirects, ainsi que la différence entre une structure génératrice connue et les relations empiriques observées.
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous devriez être en mesure de :
+
+- distinguer un paramètre de population ($\beta_j$) d'une estimation d'échantillon ($b_j$);
+- expliquer les deux composantes du générateur de **multreg** : la structure entre prédicteurs et les effets directs sur $Y$;
+- lire un DAG génératif et le distinguer d'une structure causale inférée à partir de données réelles;
+- décomposer un effet total en effet direct et effet(s) indirect(s), et expliquer pourquoi les coefficients se multiplient le long d'un chemin;
+- expliquer comment la taille d'échantillon et le bruit affectent la détectabilité d'un effet, sans changer sa valeur de population.
+:::
+
+## Population, échantillon et données observées
+
+Supposons qu'une population soit décrite par le modèle
+
+$$
+Y = \beta_0 + \beta_1X_1 + \beta_2X_2 + \cdots + \beta_pX_p + \varepsilon.
+$$
+
+Les coefficients $\beta_1,\ldots,\beta_p$ sont des **paramètres de population**. Ils décrivent le mécanisme théorique reliant les prédicteurs à $Y$. Dans une étude réelle, ces paramètres sont inconnus. On prélève un échantillon et on estime plutôt
+
+$$
+\hat{Y} = b_0 + b_1X_1 + b_2X_2 + \cdots + b_pX_p.
+$$
+
+Les coefficients $b_j$ sont donc des **estimations** des paramètres $\beta_j$. Ils ne leur sont pas nécessairement égaux. Un nouvel échantillon provenant de la même population produirait généralement des valeurs légèrement différentes.
+
+Cette différence ne signifie pas que l'analyse est défectueuse. Elle constitue une conséquence normale de la **variabilité d'échantillonnage**. Un échantillon fini ne reproduit jamais parfaitement toutes les caractéristiques de sa population.
+
+::: {.callout-note title="Paramètre et estimation"}
+Dans le manuel, les lettres grecques comme $\beta_j$ désignent généralement des paramètres de population, tandis que les quantités estimées dans un échantillon sont notées $b_j$ ou $\hat{\beta}_j$. Cette distinction devient particulièrement importante avec les données simulées, puisque **multreg** connaît les paramètres qui ont servi à générer les observations.
+:::
+
+::: {.callout-important title="Idée centrale"}
+Un paramètre de population (comme $\beta_j$, ou un coefficient structurel du DAG) est une quantité fixe, définie une fois pour toutes par le mécanisme générateur. Une statistique d'échantillon (comme $b_j$, une corrélation ou un $R^2$) varie d'un échantillon à l'autre, même lorsque ce mécanisme demeure exactement le même. Confondre les deux, c'est confondre la vérité posée par la simulation avec sa manifestation — toujours imparfaite — dans des données particulières.
+:::
+
+## Pourquoi simuler des données?
+
+Une analyse de données réelles permet d'étudier les relations présentes dans un échantillon, mais elle ne révèle pas directement le mécanisme qui a produit ces relations. Si deux variables sont corrélées, la corrélation seule ne permet pas de savoir si l'une influence l'autre, si leur relation passe par une troisième variable, si elles partagent une cause commune ou si plusieurs mécanismes interviennent simultanément.
+
+La simulation permet de renverser temporairement cette situation. On commence par définir un mécanisme, puis on observe les données qu'il produit. On connaît donc la « réponse » avant d'effectuer l'analyse.
+
+Cette approche permet notamment de vérifier si une méthode statistique retrouve raisonnablement une structure connue, d'observer l'effet de la taille d'échantillon et du bruit, de comprendre comment les relations entre prédicteurs modifient leur contribution apparente et de distinguer plus clairement les propriétés de la population des fluctuations propres à un échantillon particulier.
+
+La simulation n'est donc pas seulement un moyen commode d'obtenir des données artificielles. Elle constitue une **expérience statistique contrôlée**.
+
+## Le générateur de multreg
+
+Dans l'onglet **Données**, **multreg** permet de générer un échantillon comprenant une variable dépendante $Y$ et plusieurs prédicteurs $X_1,\ldots,X_p$. L'utilisateur peut notamment choisir la taille de l'échantillon, le nombre de prédicteurs, les effets directs des prédicteurs sur $Y$, l'amplitude maximale des relations entre les variables indépendantes et l'écart-type du bruit.
+
+![Panneau **Générer les données** de l'onglet Données : taille d'échantillon, nombre de prédicteurs, tableau des effets directs, amplitude des relations entre variables indépendantes et écart-type du bruit.](images/multreg-chap02-generateur.png){#fig-generateur width="70%"}
+
+La @fig-generateur montre l'ensemble des réglages disponibles pour construire un scénario de population.
+
+Le générateur comporte deux composantes conceptuellement distinctes :
+
+1. une structure reliant les prédicteurs entre eux;
+2. une équation reliant directement les prédicteurs à $Y$.
+
+Cette distinction est essentielle. Les relations entre les $X$ peuvent produire des associations indirectes avec $Y$, mais les coefficients utilisés dans l'équation de génération de $Y$ représentent les **effets directs définis dans le générateur**.
+
+## Choisir la taille de l'échantillon
+
+Dans **multreg**, la taille de l'échantillon peut varier de 30 à 1000 observations. Ce paramètre est particulièrement utile pour étudier la stabilité des résultats.
+
+Avec un petit échantillon, les corrélations observées peuvent s'écarter sensiblement de leurs valeurs de population et les coefficients de régression peuvent varier davantage. Certains effets réels peuvent paraître faibles ou instables simplement parce que l'échantillon contient relativement peu d'information. À l'inverse, lorsque $n$ augmente, les caractéristiques empiriques tendent généralement à mieux refléter la structure de population.
+
+Il ne faut toutefois pas interpréter cette tendance comme une garantie qu'un grand échantillon produira exactement les paramètres vrais. La variabilité d'échantillonnage diminue avec la quantité d'information disponible, mais elle ne disparaît pas magiquement.
+
+La taille de l'échantillon doit également être considérée relativement à la complexité du modèle. Estimer dix coefficients de prédicteurs avec un échantillon très petit est une tâche plus exigeante qu'en estimer un ou deux. Le nombre absolu d'observations ne suffit donc pas à caractériser à lui seul la quantité d'information disponible.
+
+## Choisir le nombre de prédicteurs
+
+Le générateur permet d'utiliser de 1 à 10 prédicteurs. Avec un seul prédicteur, on retrouve essentiellement la logique de la régression simple. L'intérêt particulier de la régression multiple apparaît lorsque plusieurs variables contiennent de l'information sur $Y$ et, surtout, lorsqu'elles sont également reliées entre elles.
+
+Ajouter des prédicteurs augmente les possibilités de variance partagée. Deux variables peuvent chacune être associées à $Y$, mais une partie de cette association peut correspondre à la même information. C'est précisément pour départager ces contributions que la régression multiple devient utile.
+
+Dans un contexte pédagogique, commencer avec deux ou trois prédicteurs facilite souvent l'interprétation. Des structures plus complexes peuvent ensuite être utilisées pour observer des phénomènes comme plusieurs chemins indirects, une forte variance partagée ou des changements importants de coefficients lorsqu'on passe d'un modèle à un autre.
+
+## Définir les effets directs sur Y
+
+Pour chaque prédicteur, **multreg** permet de définir un effet direct sur $Y$. Conceptuellement, la variable dépendante est générée selon une équation de la forme
+
+$$
+Y = \beta_0 + \sum_{j=1}^{p}\beta_jX_j + \varepsilon.
+$$
+
+Si, par exemple,
+
+$$
+Y = 0.8X_1 + 0.4X_2 + \varepsilon,
+$$
+
+les paramètres $0.8$ et $0.4$ représentent les effets directs utilisés par le générateur. Ils indiquent comment $Y$ change lorsque le prédicteur correspondant varie d'une unité, toutes choses égales par ailleurs dans cette équation.
+
+Il est important de ne pas confondre ces paramètres avec les coefficients qui seront ensuite estimés dans l'échantillon. Si le générateur utilise $\beta_1=0.8$, rien n'impose que l'analyse d'un échantillon particulier produise exactement $b_1=0.8$. L'estimation peut être, par exemple, 0.74 ou 0.87.
+
+C'est précisément cette différence entre **paramètre vrai** et **estimation observée** qui rend la simulation instructive.
+
+## Le bruit et le rapport signal/bruit
+
+La partie $\varepsilon$ de l'équation représente tout ce qui fait varier $Y$ sans être expliqué par les prédicteurs inclus dans le générateur. Dans **multreg**, l'écart-type du bruit peut être modifié.
+
+On peut représenter simplement le modèle par
+
+$$
+Y = \text{signal} + \text{bruit},
+$$
+
+où
+
+$$
+\text{signal} = \beta_1X_1+\cdots+\beta_pX_p.
+$$
+
+Lorsque l'écart-type du bruit est faible relativement à la variation produite par le signal, les prédicteurs expliquent une grande partie des différences observées dans $Y$. Les points se trouvent alors plus près de la structure déterminée par le modèle et $R^2$ tend à être plus élevé.
+
+Lorsque le bruit augmente, les mêmes effets directs peuvent demeurer présents dans la population, mais ils deviennent plus difficiles à discerner dans un échantillon. Le $R^2$ diminue généralement et les estimations deviennent moins précises.
+
+::: {.callout-tip title="Une expérience simple dans multreg"}
+Conservez les mêmes effets directs et la même structure entre les prédicteurs, puis comparez des simulations utilisant un bruit faible et un bruit élevé. Les paramètres directs définis par l'utilisateur n'ont pas changé, mais la clarté avec laquelle l'échantillon révèle ces effets peut changer considérablement.
+:::
+
+Cette expérience illustre une distinction importante : **la force d'un effet de population et la facilité avec laquelle cet effet peut être détecté dans les données ne sont pas la même chose**.
+
+## La structure entre les prédicteurs
+
+Dans de nombreuses situations réelles, les prédicteurs ne sont pas indépendants. Le revenu peut être associé au niveau d'éducation, certaines mesures psychologiques peuvent partager des déterminants communs et plusieurs indicateurs sociaux peuvent être fortement reliés.
+
+Le générateur de **multreg** reproduit cette idée en permettant aux prédicteurs de dépendre les uns des autres selon une structure dirigée acyclique.
+
+Le premier prédicteur, $X_1$, constitue une innovation : il n'est pas généré à partir d'un prédicteur antérieur. Chaque prédicteur ultérieur peut dépendre d'un ou de deux prédicteurs déjà générés. Une structure simple pourrait par exemple être
+
+$$
+X_2 = a_{21}X_1 + u_2,
+$$
+
+puis
+
+$$
+X_3 = a_{31}X_1 + a_{32}X_2 + u_3.
+$$
+
+Les termes $u_2$ et $u_3$ représentent les innovations propres à ces variables. Les coefficients $a_{jk}$ décrivent les relations structurelles utilisées par le générateur entre les prédicteurs.
+
+Comme une variable ne peut dépendre que de variables générées avant elle, la structure ne contient pas de boucle. On ne peut donc pas avoir simultanément $X_1\rightarrow X_2$ et $X_2\rightarrow X_1$. C'est ce qui en fait un **graphe dirigé acyclique**, ou DAG (*directed acyclic graph*).
+
+## L'amplitude des relations entre les prédicteurs
+
+Dans l'interface, l'utilisateur peut contrôler l'amplitude maximale des relations entre les variables indépendantes. Ce réglage agit sur la force potentielle des coefficients structurels utilisés lors de leur génération.
+
+Une faible amplitude produit généralement des prédicteurs moins fortement reliés. Une amplitude élevée permet au contraire l'apparition de dépendances plus importantes entre eux.
+
+Cette caractéristique est pédagogiquement importante parce que la régression multiple devient particulièrement intéressante lorsque les prédicteurs partagent de l'information. Si les $X$ étaient tous parfaitement indépendants, plusieurs distinctions entre relation brute, contribution unique et variance partagée seraient beaucoup moins visibles.
+
+Une forte dépendance entre prédicteurs peut cependant rendre leurs contributions individuelles difficiles à séparer. Cette question sera étudiée en détail dans le chapitre consacré à la colinéarité.
+
+## Le DAG générateur
+
+Dans **Données > Statistiques descriptives > Structure**, **multreg** affiche un diagramme Mermaid représentant la structure vraie entre les variables indépendantes.
+
+![Diagramme Mermaid du sous-onglet **Structure**, montrant les relations structurelles générées entre les prédicteurs et leurs coefficients.](images/multreg-chap02-dag.png){#fig-dag-app width="75%"}
+
+La @fig-dag-app montre un exemple de diagramme obtenu après une simulation : chaque flèche représente une relation utilisée pour construire les prédicteurs, avec son coefficient structurel.
+
+Ce diagramme possède un statut particulier : il ne s'agit pas d'une structure découverte par une analyse statistique. Il représente directement le mécanisme que le programme a utilisé pour générer les prédicteurs.
+
+Si le diagramme contient
+
+$$
+X_1 \longrightarrow X_2 \longrightarrow X_3,
+$$
+
+on sait que cette direction appartient au mécanisme de simulation. Cette connaissance provient du générateur, et non de la matrice de corrélations ou de la régression effectuée après coup.
+
+::: {.callout-warning title="Structure génératrice et structure inférée"}
+Le DAG affiché par **multreg** est connu parce que les données sont simulées. Avec des données réelles, une corrélation entre $X_1$ et $X_2$, ou un changement de coefficient lorsque $X_2$ entre dans une régression, ne suffit pas à conclure que $X_1\rightarrow X_2$ ou $X_2\rightarrow X_1$.
+:::
+
+Cette distinction deviendra particulièrement importante lors de l'étude de la régression hiérarchique. L'ordre dans lequel des variables sont introduites dans une régression est un choix analytique; il ne transforme pas cet ordre en chaîne causale.
+
+## Coefficients structurels et corrélations
+
+Un coefficient structurel du DAG et une corrélation observée entre deux variables sont deux objets différents.
+
+Supposons que
+
+$$
+X_2 = 0.6X_1 + u_2.
+$$
+
+Le nombre $0.6$ est un paramètre du mécanisme générateur. La corrélation observée $r_{X_1X_2}$ dépendra non seulement de ce coefficient, mais aussi de la variance de $X_1$, de la variance de $u_2$ et de la réalisation particulière de l'échantillon.
+
+Il serait donc incorrect de s'attendre à lire exactement $r=0.60$ dans la matrice de corrélations.
+
+Cette distinction est générale : **un coefficient dans une équation génératrice n'est pas automatiquement une corrélation**.
+
+## Pourquoi les prédicteurs ne sont pas standardisés après leur génération
+
+Après leur génération, les variables $X$ ne sont pas standardisées dans **multreg**. Elles peuvent donc présenter des variances différentes.
+
+Ce choix est important pour l'interprétation des coefficients non standardisés. Dans
+
+$$
+Y = \beta_1X_1+\beta_2X_2+\varepsilon,
+$$
+
+$\beta_1$ représente le changement attendu de $Y$ associé à une augmentation d'une unité de $X_1$, conditionnellement aux autres prédicteurs. La signification d'« une unité » dépend donc de l'échelle et de la dispersion de $X_1$.
+
+Deux prédicteurs ayant le même coefficient non standardisé peuvent ainsi contribuer différemment à la variation de $Y$ si leurs variances diffèrent fortement.
+
+Par exemple, si
+
+$$
+\beta_1=\beta_2=0.5,
+$$
+
+mais que $X_1$ varie beaucoup plus que $X_2$, le terme $0.5X_1$ peut varier davantage dans la population que le terme $0.5X_2$. L'égalité des coefficients ne signifie donc pas que les deux prédicteurs jouent nécessairement un rôle empirique identique.
+
+Cette propriété prépare la distinction entre coefficients non standardisés et coefficients standardisés qui sera reprise dans l'analyse du modèle complet.
+
+## Structure vraie et corrélations observées
+
+Le DAG générateur décrit des relations directionnelles utilisées pour produire les données. La matrice des corrélations décrit plutôt les associations observées dans l'échantillon.
+
+Ces deux représentations sont liées, mais elles ne sont pas interchangeables.
+
+Considérons la structure
+
+$$
+X_1 \longrightarrow X_2 \longrightarrow X_3.
+$$
+
+Même en l'absence d'une flèche directe de $X_1$ vers $X_3$, ces deux variables peuvent être fortement corrélées parce que l'influence de $X_1$ se transmet par $X_2$.
+
+Inversement, une relation structurelle réelle peut produire une corrélation observée relativement modeste dans un petit échantillon ou lorsque beaucoup de variation indépendante est ajoutée à la variable résultante.
+
+La matrice des relations dans l'onglet **Données** doit donc être lue comme une description empirique de l'échantillon, tandis que le sous-onglet **Structure** donne accès, pour les données simulées, au mécanisme connu qui a précédé cet échantillon.
+
+## Variabilité d'échantillonnage
+
+Supposons qu'une population simulée possède une structure fixe. Si l'on génère plusieurs échantillons indépendants à partir de cette même structure, leurs statistiques ne seront pas identiques.
+
+On pourrait obtenir successivement
+
+$$
+r_{X_1Y}=0.48,\qquad 0.55,\qquad 0.43,
+$$
+
+sans qu'aucun paramètre du mécanisme générateur ait changé.
+
+Le même phénomène s'applique aux coefficients de régression, au $R^2$, aux tests statistiques et aux diagnostics. Chaque échantillon constitue une réalisation particulière d'un processus aléatoire.
+
+Cette idée est au cœur de l'inférence statistique : les statistiques observées sont variables, alors que les paramètres de population sont conceptuellement fixes.
+
+La simulation permet de constater directement ce phénomène. En régénérant les données avec les mêmes réglages, l'étudiant peut observer que la « vérité » définie par le générateur reste la même alors que l'échantillon et ses statistiques changent.
+
+## Effets directs, indirects et totaux
+
+Lorsque les prédicteurs sont reliés entre eux, un prédicteur peut influencer $Y$ de plusieurs façons dans la structure génératrice.
+
+Considérons
+
+$$
+X_1 \longrightarrow X_2 \longrightarrow Y,
+$$
+
+avec également un chemin direct
+
+$$
+X_1 \longrightarrow Y.
+$$
+
+Supposons que les coefficients soient
+
+$$
+X_1 \longrightarrow X_2 : 0.50,
+$$
+
+$$
+X_2 \longrightarrow Y : 0.60,
+$$
+
+et
+
+$$
+X_1 \longrightarrow Y : 0.40.
+$$
+
+L'effet direct de $X_1$ sur $Y$ est alors
+
+$$
+0.40.
+$$
+
+L'effet indirect transmis par $X_2$ correspond au produit des coefficients du chemin :
+
+$$
+0.50\times0.60=0.30.
+$$
+
+L'effet total de $X_1$ sur $Y$ est donc
+
+$$
+0.40+0.30=0.70.
+$$
+
+![Décomposition de l'effet de $X_1$ sur $Y$ en effet direct et effet indirect (via $X_2$), pour l'exemple numérique ci-dessus.](images/multreg-chap02-chemins.png){#fig-chemins width="80%"}
+
+La @fig-chemins représente ce même exemple : $X_1$ agit sur $Y$ à la fois directement et indirectement par l'intermédiaire de $X_2$.
+
+Dans le sous-onglet **Structure**, **multreg** présente pour chaque prédicteur son effet direct, son effet indirect et son effet total selon la structure connue du générateur.
+
+![Tableau des effets vrais du sous-onglet **Structure** : effet direct, effet indirect et effet total pour chaque prédicteur, tels que définis par le générateur.](images/multreg-chap02-effets-vrais.png){#fig-effets-vrais width="70%"}
+
+La @fig-effets-vrais montre la forme de ce tableau tel qu'affiché dans l'application.
+
+## Pourquoi multiplier les coefficients le long d'un chemin?
+
+Le produit des coefficients peut être compris intuitivement. Si une augmentation d'une unité de $X_1$ produit en moyenne une augmentation de $0.50$ unité de $X_2$, et qu'une augmentation d'une unité de $X_2$ produit à son tour une augmentation de $0.60$ unité de $Y$, alors la variation transmise à $Y$ par ce chemin est
+
+$$
+0.50\times0.60=0.30.
+$$
+
+Chaque maillon transmet une fraction de la variation reçue du maillon précédent. C'est pourquoi les coefficients sont multipliés le long d'un chemin.
+
+Ce raisonnement suppose ici le système linéaire utilisé par le générateur. Dans des modèles non linéaires ou plus complexes, la décomposition des effets peut demander des traitements différents.
+
+## Plusieurs chemins indirects
+
+Une variable peut transmettre son effet à $Y$ par plusieurs chemins.
+
+Considérons par exemple
+
+$$
+X_1 \longrightarrow X_2 \longrightarrow Y
+$$
+
+et
+
+$$
+X_1 \longrightarrow X_3 \longrightarrow Y.
+$$
+
+Si les coefficients sont respectivement
+
+$$
+a_{21}=0.50,\qquad \beta_2=0.40,
+$$
+
+et
+
+$$
+a_{31}=0.30,\qquad \beta_3=0.70,
+$$
+
+le premier effet indirect vaut
+
+$$
+0.50\times0.40=0.20,
+$$
+
+et le second
+
+$$
+0.30\times0.70=0.21.
+$$
+
+L'effet indirect total de $X_1$ est alors
+
+$$
+0.20+0.21=0.41.
+$$
+
+Si $X_1$ possède en plus un effet direct $\beta_1=0.25$, son effet total devient
+
+$$
+0.25+0.41=0.66.
+$$
+
+Le principe général est donc simple : on **multiplie les coefficients à l'intérieur de chaque chemin** et on **additionne les contributions des différents chemins**.
+
+::: {.callout-note title="Pourquoi cette information est disponible dans multreg"}
+Cette décomposition est possible parce que le générateur connaît exactement les chemins qui ont produit les données. Une régression multiple appliquée à un jeu de données réel ne suffit pas, à elle seule, à identifier ces chemins ni à établir que l'effet d'un prédicteur est réellement médiatisé par un autre.
+:::
+
+## Effet direct du générateur et coefficient du modèle complet
+
+Cette distinction permet de comprendre pourquoi le modèle complet occupe une place importante dans **multreg**.
+
+Dans le générateur,
+
+$$
+Y=\beta_1X_1+\beta_2X_2+\cdots+\beta_pX_p+\varepsilon.
+$$
+
+Les $\beta_j$ représentent les effets directs sur $Y$ une fois que les autres prédicteurs de l'équation sont pris en compte. Lorsque l'on ajuste ensuite à l'échantillon le modèle comprenant l'ensemble de ces prédicteurs, les coefficients estimés $b_j$ visent précisément ces effets directs de population.
+
+Ils ne les reproduisent pas nécessairement exactement à cause de la variabilité d'échantillonnage. Mais la simulation permet une comparaison exceptionnellement claire :
+
+$$
+\text{paramètre direct vrai}
+\quad\longleftrightarrow\quad
+\text{coefficient estimé}.
+$$
+
+Cette comparaison sera centrale dans le chapitre suivant.
+
+## Effet total et relation brute
+
+Il pourrait être tentant d'identifier l'effet total d'un prédicteur à sa corrélation avec $Y$. Cette assimilation serait trop rapide.
+
+L'effet total appartient à la structure génératrice et résulte de chemins précisément définis. La corrélation brute $r_{X_jY}$ est une mesure d'association observée. Elle dépend de la structure complète des covariances, des variances des variables, des chemins qui relient les prédicteurs entre eux et de la variabilité d'échantillonnage.
+
+Les deux quantités peuvent donc raconter des aspects reliés d'une même structure sans être numériquement identiques.
+
+Cette distinction est une raison supplémentaire de ne pas interpréter une matrice de corrélations comme une carte causale.
+
+## Comparer population et échantillon
+
+La simulation permet de travailler simultanément à deux niveaux.
+
+Au niveau de la **population génératrice**, on connaît les coefficients structurels entre les prédicteurs, les effets directs définis sur $Y$, les chemins indirects qui en découlent et les effets totaux calculés à partir de ces chemins.
+
+Au niveau de l'**échantillon**, on observe les valeurs effectivement générées, les moyennes et écarts-types, les corrélations empiriques et, après ajustement du modèle, les coefficients de régression et les mesures d'ajustement.
+
+Ces deux niveaux ne doivent jamais être confondus.
+
+Une différence entre un paramètre vrai et une estimation n'est pas nécessairement une erreur analytique. Elle peut simplement refléter le fait qu'un échantillon fini ne reproduit qu'imparfaitement sa population.
+
+::: {.callout-tip title="Question à se poser devant une différence"}
+Lorsque le coefficient estimé diffère du coefficient vrai du générateur, demandez-vous d'abord : **la différence est-elle compatible avec la variabilité d'échantillonnage?** Évitez de conclure immédiatement que le modèle a « échoué ».
+:::
+
+## Ce que la simulation permet de savoir
+
+Avec les données simulées de **multreg**, on sait comment les prédicteurs ont été générés et quels coefficients ont été utilisés. On peut donc distinguer explicitement le mécanisme générateur des résultats obtenus après échantillonnage.
+
+Cette connaissance permet de poser des questions qui seraient beaucoup plus difficiles avec des données réelles :
+
+- le coefficient estimé se rapproche-t-il du paramètre utilisé pour générer $Y$?
+- que devient cette estimation lorsque $n$ augmente?
+- comment le bruit modifie-t-il la précision avec laquelle le signal apparaît?
+- que se passe-t-il lorsque les prédicteurs deviennent fortement reliés?
+- une forte corrélation brute correspond-elle nécessairement à un effet direct important?
+- comment un effet indirect contribue-t-il à l'association observée avec $Y$?
+
+La simulation fournit donc un laboratoire où la structure de population est contrôlée.
+
+## Ce que les données réelles ne révèlent pas directement
+
+Dans une étude réelle, on dispose généralement seulement de l'échantillon. On peut calculer les corrélations, estimer les coefficients de régression, comparer des modèles et examiner les diagnostics, mais on ne possède pas un diagramme fourni par la nature indiquant les véritables relations directionnelles entre les variables.
+
+Une relation entre $X_1$ et $X_2$ ne révèle pas automatiquement son orientation. De même, si le coefficient de $X_2$ change fortement lorsqu'on ajoute $X_5$ au modèle, on peut conclure que les deux variables partagent de l'information pertinente pour expliquer $Y$. La régression ne permet cependant pas, à elle seule, de déterminer pourquoi elles partagent cette information.
+
+Une médiation, une confusion, une cause commune ou une autre structure peuvent parfois produire des motifs statistiques similaires.
+
+Les connaissances théoriques, le plan de recherche, la temporalité des mesures et, lorsque cela est approprié, des modèles explicitement structurels sont nécessaires pour soutenir des interprétations causales.
+
+## Importer des données réelles
+
+La simulation n'est qu'une des sources de données disponibles dans **multreg**. L'onglet **Données** permet également d'importer des fichiers CSV, SPSS et STATA.
+
+Le passage des données simulées aux données réelles change profondément ce que l'on peut affirmer sur la structure sous-jacente. Avec des données importées, les valeurs observées sont disponibles, mais les paramètres générateurs ne le sont plus. On ne connaît pas les « vrais » effets directs, indirects et totaux simplement parce qu'on peut ajuster une régression.
+
+Cette différence doit guider l'interprétation :
+
+- avec les données simulées, la structure génératrice est connue parce qu'elle a été définie par le programme;
+- avec les données réelles, les relations statistiques sont estimées à partir des observations et doivent être interprétées à la lumière du contexte scientifique.
+
+L'analyse statistique reste extrêmement informative dans les deux situations, mais le statut des conclusions n'est pas le même.
+
+## Examiner les données avant de modéliser
+
+Avant d'ajuster une régression multiple, il est utile de comprendre les variables qui entreront dans le modèle. L'onglet **Données** fournit à cette fin l'affichage des données, des statistiques descriptives et des relations entre variables.
+
+Cette étape n'est pas une formalité. Elle permet de repérer les ordres de grandeur, les différences de dispersion, les associations importantes entre variables et certaines caractéristiques qui pourraient influencer l'interprétation ultérieure.
+
+### Affichage des données
+
+L'affichage des observations permet d'examiner concrètement la structure du jeu de données. Il est notamment utile pour vérifier quelles variables sont disponibles et pour se familiariser avec leurs valeurs avant de passer aux résumés statistiques.
+
+Avec des données importées, cette vérification est particulièrement importante. Une analyse ne devrait pas commencer sans s'assurer que les variables attendues ont été correctement lues et qu'elles correspondent au contenu que l'on souhaite analyser.
+
+### Statistiques descriptives
+
+Les statistiques descriptives résument les caractéristiques marginales des variables. Elles permettent notamment de comparer leurs niveaux et leurs dispersions.
+
+Cette information prend une importance particulière dans **multreg**, puisque les prédicteurs simulés ne sont pas standardisés après leur génération. Deux variables peuvent donc présenter des écarts-types très différents.
+
+Une différence de dispersion contribue à expliquer pourquoi la grandeur des coefficients non standardisés ne peut pas être comparée naïvement entre prédicteurs. Un coefficient agit sur une variable exprimée dans son unité propre.
+
+### Relations entre variables
+
+La matrice des relations permet d'examiner les associations empiriques entre les variables avant d'ajuster le modèle.
+
+Pour la variable dépendante, une corrélation élevée avec un prédicteur signale une association brute importante, mais elle ne donne pas encore sa contribution conditionnelle lorsque les autres prédicteurs seront contrôlés.
+
+Entre les prédicteurs, des corrélations importantes indiquent qu'ils partagent de l'information. Cette variance partagée peut avoir des conséquences sur les coefficients, sur leur précision et sur la manière dont la contribution de chaque variable doit être interprétée.
+
+La matrice constitue donc une première carte descriptive des données, et non le résultat final de l'analyse.
+
+## Une démarche pratique dans l'onglet Données
+
+Pour tirer pleinement parti du générateur, il est utile de procéder de manière ordonnée.
+
+Commencez par choisir une taille d'échantillon et un nombre limité de prédicteurs. Définissez ensuite leurs effets directs sur $Y$, l'amplitude des relations possibles entre les $X$ et le niveau de bruit. Après la génération, examinez les données et leurs statistiques descriptives avant de regarder les relations entre variables.
+
+Pour des données simulées, consultez ensuite **Données > Statistiques descriptives > Structure**. Comparez le DAG générateur avec les relations empiriques observées. Repérez les coefficients structurels entre les prédicteurs et examinez le tableau des effets vrais sur $Y$.
+
+Posez-vous alors quelques questions : les prédicteurs les plus corrélés avec $Y$ sont-ils nécessairement ceux qui possèdent les effets directs les plus grands? Certains prédicteurs possèdent-ils un effet indirect appréciable? Les corrélations observées correspondent-elles exactement aux coefficients structurels? Que pourrait expliquer une différence?
+
+Cette démarche prépare directement l'analyse de régression.
+
+## Une expérience pédagogique : isoler les sources de variation
+
+Une manière efficace d'utiliser **multreg** consiste à modifier un seul aspect du générateur à la fois.
+
+Par exemple, on peut d'abord fixer une structure avec quelques prédicteurs et des effets directs clairement différents. On génère un échantillon et on examine les résultats. On augmente ensuite seulement la taille de l'échantillon, ou seulement le bruit, ou seulement l'amplitude des relations entre prédicteurs.
+
+Cette stratégie permet d'attribuer plus facilement les changements observés au paramètre qui vient d'être modifié.
+
+Modifier simultanément $n$, le bruit, les effets directs et la structure entre les prédicteurs produit certes un nouvel échantillon, mais rend l'interprétation pédagogique beaucoup plus difficile.
+
+::: {.callout-tip title="Principe expérimental"}
+Pour comprendre l'effet d'un réglage, modifiez-le en conservant autant que possible les autres caractéristiques du scénario. La simulation devient alors une véritable expérience comparative plutôt qu'une simple génération de données.
+:::
+
+## De la structure des données au modèle complet
+
+À ce stade, trois niveaux d'information doivent être clairement distingués.
+
+Le premier est la **structure génératrice**. Avec les données simulées, elle décrit comment les variables ont réellement été produites dans **multreg**.
+
+Le deuxième est la **structure observée dans l'échantillon**. Elle apparaît dans les statistiques descriptives et les relations empiriques entre variables.
+
+Le troisième sera la **structure estimée par le modèle de régression multiple**. Elle répondra à une nouvelle question : quelle relation chaque prédicteur entretient-il avec $Y$ lorsque les autres prédicteurs du modèle sont maintenus constants?
+
+Le passage du deuxième au troisième niveau est essentiel. Une corrélation brute ne tient pas compte des autres prédicteurs. Le coefficient de régression multiple, lui, est conditionnel à leur présence dans le modèle.
+
+Le chapitre suivant examinera précisément le **modèle complet** : ses coefficients, son ajustement global et la manière dont les estimations d'échantillon peuvent être interprétées, particulièrement lorsqu'on connaît les paramètres vrais du générateur.
+
+::: {.callout-warning title="Pièges classiques"}
+- S'attendre à ce qu'une corrélation observée reproduise exactement un coefficient structurel du DAG, alors qu'elle dépend aussi des variances des variables et de l'innovation propre à chacune.
+- Interpréter un écart entre un coefficient estimé $b_j$ et le paramètre vrai $\beta_j$ comme une erreur du modèle, plutôt que comme une manifestation normale de la variabilité d'échantillonnage.
+- Croire qu'augmenter la taille de l'échantillon élimine complètement cette variabilité plutôt que de simplement la réduire.
+- Traiter le DAG affiché dans le sous-onglet **Structure** comme une structure découverte par une analyse statistique, alors qu'il est connu parce qu'il a servi à générer les données.
+- Supposer que des données importées possèdent, elles aussi, des effets directs, indirects et totaux « vrais » accessibles, comme c'est le cas pour les données simulées.
+:::
+
+## À retenir
+
+La simulation permet de séparer une **structure de population connue** des statistiques obtenues dans un **échantillon particulier**. Les paramètres du générateur ne doivent donc pas être confondus avec leurs estimations empiriques.
+
+Dans **multreg**, les prédicteurs peuvent être reliés selon un DAG dirigé acyclique. Le diagramme affiché dans le sous-onglet **Structure** représente cette structure vraie uniquement parce que le programme l'a utilisée pour générer les données. Il ne s'agit pas d'une structure causale reconstruite à partir des corrélations ou d'une régression.
+
+Les effets directs sur $Y$ sont définis dans le générateur. Lorsqu'un prédicteur agit également sur d'autres prédicteurs, des effets indirects peuvent apparaître. Les coefficients sont multipliés le long d'un chemin et les contributions de plusieurs chemins sont additionnées pour obtenir l'effet indirect total. L'effet total combine ensuite l'effet direct et les effets indirects.
+
+Le bruit contrôle la quantité de variation de $Y$ qui n'est pas expliquée par le signal défini par les prédicteurs. La taille de l'échantillon influence quant à elle la stabilité avec laquelle les propriétés de population sont reflétées dans les statistiques observées.
+
+Enfin, les prédicteurs ne sont pas standardisés après leur génération. Leurs variances peuvent donc différer, ce qui rappelle qu'un coefficient non standardisé doit toujours être interprété relativement à l'échelle de sa variable.
+
+Ces distinctions fournissent la base nécessaire pour passer des données au **modèle complet**, où l'on étudiera comment la régression multiple estime les contributions conditionnelles des prédicteurs à partir d'un échantillon.
+
+## Erreurs fréquentes
+
+| Erreur fréquente | Pourquoi c'est trompeur | Ce qu'il faut faire à la place |
+|---|---|---|
+| S'attendre à lire $r_{X_1X_2}=a_{21}$ exactement dans la matrice de corrélations | La corrélation dépend aussi des variances des variables et de l'innovation propre, en plus du coefficient structurel | Considérer le coefficient structurel et la corrélation observée comme deux quantités reliées mais distinctes |
+| Interpréter un écart entre $b_j$ et $\beta_j$ comme une erreur du modèle | Un échantillon fini ne reproduit jamais exactement sa population; la variabilité d'échantillonnage est normale | Se demander si l'écart est compatible avec la variabilité attendue avant de conclure à un problème |
+| Comparer directement deux coefficients non standardisés générés avec des prédicteurs de variances différentes | Un coefficient non standardisé dépend de l'échelle du prédicteur; deux $\beta_j$ égaux peuvent correspondre à des contributions empiriques très différentes | Tenir compte des écarts-types des prédicteurs, ou passer aux coefficients standardisés, avant de comparer leur ampleur |
+| Traiter le DAG générateur comme une structure découverte par la régression | Le DAG est un objet du mécanisme de simulation, connu à l'avance, et non un résultat inféré des données | Réserver l'inférence causale à une théorie explicite; n'utiliser le DAG que comme référence pédagogique pour les données simulées |
+| Supposer que des données importées possèdent des effets directs, indirects et totaux « vrais » accessibles | Ces quantités n'existent, dans **multreg**, que parce que le générateur les a définies; les données réelles ne fournissent pas ce mécanisme | Se limiter, avec des données réelles, aux coefficients estimés et à leur interprétation conditionnelle |
+
+## Quiz
+
+::: {.callout-note title="Question 1 — numérique"}
+Dans le générateur, $X_1$ a un effet direct de $0{,}30$ sur $Y$. Il influence aussi $X_2$ avec un coefficient structurel de $0{,}40$, et $X_2$ a un effet direct de $0{,}50$ sur $Y$. Quel est l'effet total de $X_1$ sur $Y$?
+
+::: {.callout-tip title="Réponse" collapse="true"}
+Effet indirect $= 0{,}40 \times 0{,}50 = 0{,}20$. Effet total $= 0{,}30 + 0{,}20 = 0{,}50$.
+:::
+:::
+
+::: {.callout-note title="Question 2 — vrai ou faux"}
+Si l'on régénère un échantillon dans **multreg** en conservant exactement les mêmes réglages (mêmes $n$, mêmes effets directs, même structure, même bruit), on obtient exactement les mêmes coefficients estimés à chaque nouvelle génération.
+
+::: {.callout-tip title="Réponse" collapse="true"}
+**Faux.** Les réglages fixent les paramètres de population, mais chaque génération produit un nouvel échantillon aléatoire à partir de ce mécanisme. Les coefficients estimés, les corrélations et le $R^2$ varient donc d'une génération à l'autre en raison de la variabilité d'échantillonnage, même si aucun paramètre du générateur n'a changé.
+:::
+:::
+
+::: {.callout-note title="Question 3 — diagnostic de scénario"}
+Un étudiant régénère les données à deux reprises avec exactement les mêmes réglages et obtient $r_{X_1Y}=0{,}48$ la première fois, puis $r_{X_1Y}=0{,}55$ la seconde. Il conclut que « le générateur a changé de comportement entre les deux essais ». Que peut-on dire de cette conclusion?
+
+::: {.callout-tip title="Réponse" collapse="true"}
+La conclusion est incorrecte. Les réglages du générateur — les effets directs, la structure entre prédicteurs, la taille d'échantillon et le bruit — définissent des paramètres fixes qui n'ont pas changé entre les deux essais. La différence entre 0,48 et 0,55 reflète simplement le fait que chaque génération produit un tirage aléatoire distinct à partir du même mécanisme : c'est la variabilité d'échantillonnage attendue, pas un changement du générateur lui-même.
+:::
+:::

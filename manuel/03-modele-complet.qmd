@@ -1,0 +1,923 @@
+# Le modèle complet
+
+Après avoir examiné les données, leur structure descriptive et, dans le cas des simulations, le mécanisme qui les a générées, l'étape suivante consiste à ajuster un modèle de régression multiple. Dans **multreg**, cette analyse se trouve dans l'onglet **Analyse** : l'utilisateur choisit la variable dépendante, sélectionne les variables indépendantes et peut alors examiner le modèle comprenant simultanément tous les prédicteurs retenus.
+
+Ce **modèle complet** constitue le point de départ naturel de l'interprétation. Il répond à une question différente de celle posée par les corrélations simples : quelle relation chaque prédicteur entretient-il avec $Y$ lorsque les autres prédicteurs inclus dans le modèle sont maintenus constants?
+
+Cette perspective conditionnelle est au cœur de la régression multiple. Elle permet d'étudier l'ajustement global du modèle, les coefficients individuels et la contribution de chaque prédicteur tout en tenant compte de l'information partagée entre les variables. Avec les données simulées de **multreg**, elle offre en plus une possibilité particulièrement instructive : comparer les coefficients estimés aux effets directs connus du générateur.
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous devriez être en mesure de :
+
+- interpréter un coefficient non standardisé, un Beta, une corrélation partielle et une corrélation semi-partielle;
+- expliquer ce que mesurent $R^2$, le $R^2$ ajusté et le test $F$ global, et distinguer significativité globale et significativité individuelle;
+- expliquer pourquoi les sommes des carrés Type I dépendent de l'ordre d'entrée des prédicteurs, sans que cela n'implique un ordre causal;
+- comparer, pour des données simulées, un coefficient du modèle complet à l'effet direct vrai (et non à l'effet total) du générateur;
+- reconnaître pourquoi un coefficient standardisé ou une valeur $p$ ne suffisent pas, à eux seuls, à mesurer l'importance d'un prédicteur.
+:::
+
+## Du jeu de données au modèle statistique
+
+Supposons que l'on retienne $p$ prédicteurs. Le modèle de population s'écrit
+
+$$
+Y_i=\beta_0+\beta_1X_{i1}+\beta_2X_{i2}+\cdots+\beta_pX_{ip}+\varepsilon_i.
+$$
+
+Pour l'observation $i$, $Y_i$ désigne la valeur de la variable dépendante, $X_{ij}$ la valeur du prédicteur $j$, $\beta_0$ l'ordonnée à l'origine, $\beta_j$ les coefficients de population et $\varepsilon_i$ la partie de $Y_i$ qui n'est pas expliquée par les prédicteurs du modèle.
+
+Ces paramètres étant généralement inconnus, la régression les estime à partir de l'échantillon :
+
+$$
+\hat{Y}_i=b_0+b_1X_{i1}+b_2X_{i2}+\cdots+b_pX_{ip}.
+$$
+
+La différence entre la valeur observée et la valeur prédite est le résidu :
+
+$$
+e_i=Y_i-\hat{Y}_i.
+$$
+
+L'ensemble des coefficients $b_j$ est choisi par la méthode des moindres carrés afin de minimiser
+
+$$
+\sum_{i=1}^{n}e_i^2.
+$$
+
+Le modèle complet n'est donc pas une juxtaposition de plusieurs régressions simples. Tous les coefficients sont estimés **simultanément** afin de produire la meilleure prédiction linéaire de $Y$ pour l'ensemble des prédicteurs retenus.
+
+## Pourquoi commencer par le modèle complet?
+
+Lorsque plusieurs prédicteurs sont disponibles, il peut être tentant de les examiner un à un. Cette approche est utile pour décrire les relations brutes, mais elle ne répond pas à la question centrale de la régression multiple.
+
+Supposons que $X_1$ et $X_2$ soient tous deux corrélés avec $Y$ et également corrélés entre eux. Une partie de la relation entre $X_1$ et $Y$ peut alors correspondre à de l'information que $X_1$ partage avec $X_2$. La régression simple de $Y$ sur $X_1$ ne sépare pas ces composantes.
+
+Le modèle complet cherche au contraire à estimer la relation de $X_1$ avec $Y$ **conditionnellement à $X_2$ et aux autres prédicteurs**. Il en va de même pour chacun des coefficients.
+
+Cette distinction explique pourquoi un coefficient de régression multiple peut être très différent de ce que la corrélation brute laissait prévoir.
+
+::: {.callout-important title="Idée centrale"}
+Le modèle complet estime chaque coefficient **simultanément** avec tous les autres prédicteurs retenus. Un coefficient $b_j$ ne décrit donc pas la relation isolée entre $X_j$ et $Y$, mais la relation qui subsiste une fois l'information partagée avec les autres prédicteurs prise en compte — une quantité qui peut être plus grande, plus petite, ou même de signe différent de la corrélation brute correspondante.
+:::
+
+## Le sens d'un coefficient non standardisé
+
+Dans le modèle
+
+$$
+\hat{Y}=b_0+b_1X_1+\cdots+b_pX_p,
+$$
+
+le coefficient $b_j$ représente la variation prédite de $Y$ associée à une augmentation d'une unité de $X_j$, lorsque les autres prédicteurs du modèle sont maintenus constants.
+
+Si
+
+$$
+b_2=1.7,
+$$
+
+une augmentation d'une unité de $X_2$ est associée à une augmentation prédite de $1.7$ unité de $Y$, à valeurs constantes des autres prédicteurs.
+
+Si
+
+$$
+b_2=-1.7,
+$$
+
+l'augmentation d'une unité de $X_2$ est associée à une diminution prédite de $1.7$ unité de $Y$, toutes choses égales par ailleurs dans le modèle.
+
+Le signe indique donc la direction de la relation conditionnelle, tandis que la grandeur du coefficient est exprimée dans les unités originales de $X_j$ et de $Y$.
+
+::: {.callout-note title="« Maintenir constantes » ne décrit pas nécessairement une intervention"}
+L'expression signifie que le coefficient compare statistiquement des observations ayant les mêmes valeurs sur les autres prédicteurs du modèle. Elle ne signifie pas que le chercheur a expérimentalement fixé ces variables ni qu'une modification de $X_j$ provoquerait nécessairement une modification de $Y$ de $b_j$ unités.
+:::
+
+## L'ordonnée à l'origine
+
+Le coefficient $b_0$ correspond à la valeur prédite de $Y$ lorsque tous les prédicteurs valent zéro :
+
+$$
+\hat{Y}=b_0
+\qquad\text{si}\qquad
+X_1=\cdots=X_p=0.
+$$
+
+Son interprétation dépend donc entièrement de l'échelle des prédicteurs. Si zéro représente une valeur plausible et substantiellement significative, l'ordonnée à l'origine peut avoir une interprétation intéressante. Si zéro se trouve très loin des valeurs observées, elle devient principalement un paramètre nécessaire à l'équation.
+
+Il faut éviter de lui attribuer automatiquement une signification substantielle.
+
+Un centrage des prédicteurs peut parfois rendre l'ordonnée à l'origine plus interprétable, mais il ne faut pas modifier les données uniquement pour donner un sens à ce coefficient. Dans **multreg**, l'objectif principal est de comprendre les relations entre les prédicteurs et $Y$ dans les données telles qu'elles sont analysées.
+
+## Relation brute et relation conditionnelle
+
+La corrélation $r_{X_jY}$ décrit la relation linéaire brute entre $X_j$ et $Y$. Le coefficient $b_j$ décrit plutôt la relation entre ces deux variables après prise en compte des autres prédicteurs du modèle.
+
+Ces deux résultats peuvent être proches lorsque $X_j$ partage peu d'information avec les autres prédicteurs. Ils peuvent être très différents lorsque les variables indépendantes sont fortement reliées.
+
+On peut donc rencontrer plusieurs situations :
+
+- une forte corrélation avec $Y$ accompagnée d'un coefficient conditionnel plus faible;
+- une corrélation modérée mais un coefficient conditionnel important;
+- un coefficient dont le signe diffère de celui de la corrélation brute;
+- une association brute apparente qui devient très faible une fois les autres prédicteurs pris en compte.
+
+Ces situations ne constituent pas automatiquement des anomalies. Elles indiquent que la structure multivariée contient de la variance partagée.
+
+## Pourquoi un coefficient peut-il diminuer?
+
+Considérons deux prédicteurs $X_1$ et $X_2$ positivement associés entre eux et tous deux associés à $Y$. Lorsque $X_1$ est analysé seul, sa relation avec $Y$ peut inclure à la fois l'information qui lui est propre et l'information qu'il partage avec $X_2$.
+
+Lorsque $X_2$ entre dans le modèle, la régression tente de départager cette information. Le coefficient de $X_1$ peut alors diminuer parce qu'une partie de ce qui semblait lui appartenir dans la relation brute est maintenant attribuée à la variance commune aux prédicteurs.
+
+Ce phénomène est une conséquence normale du raisonnement conditionnel.
+
+Il ne permet cependant pas de conclure que $X_2$ « explique causalement » l'effet de $X_1$. Pour établir une médiation, une confusion ou une autre structure causale, il faut disposer d'arguments théoriques et méthodologiques supplémentaires.
+
+## Pourquoi un coefficient peut-il augmenter?
+
+Le contrôle statistique ne réduit pas nécessairement les coefficients. Dans certaines configurations, le coefficient conditionnel d'un prédicteur peut être plus grand que sa relation brute avec $Y$.
+
+Cela peut notamment se produire lorsqu'un autre prédicteur retire une composante de variance de $X_j$ qui n'est pas pertinente pour $Y$, rendant ainsi plus visible la partie de $X_j$ qui lui est associée.
+
+Ces configurations sont souvent regroupées sous le terme de **suppression**. Elles rappellent qu'une régression multiple ne consiste pas simplement à « enlever » de la relation : le contrôle statistique peut modifier la relation estimée dans plusieurs directions selon la structure des covariances.
+
+::: {.callout-warning title="Un changement de coefficient n'identifie pas son mécanisme"}
+Une diminution, une augmentation ou même un changement de signe après contrôle d'un autre prédicteur est une information statistique importante. Elle indique que les variables partagent de l'information pertinente pour $Y$. Elle ne permet pas, à elle seule, d'identifier le mécanisme causal responsable de ce changement.
+:::
+
+## Les coefficients standardisés
+
+Les coefficients non standardisés dépendent des unités de mesure. Une différence d'une unité peut représenter un changement très petit pour une variable et très grand pour une autre.
+
+Le coefficient standardisé, souvent noté $\beta^\ast$ ou simplement **Beta** dans les tableaux de résultats, exprime la relation en unités d'écart-type.
+
+Pour un prédicteur $X_j$, il peut être obtenu à partir du coefficient non standardisé :
+
+$$
+\beta_j^\ast
+=
+b_j\frac{s_{X_j}}{s_Y},
+$$
+
+où $s_{X_j}$ et $s_Y$ sont les écarts-types observés du prédicteur et de la variable dépendante.
+
+Un coefficient standardisé de
+
+$$
+\beta_j^\ast=0.40
+$$
+
+signifie qu'une augmentation d'un écart-type de $X_j$ est associée à une augmentation prédite de $0.40$ écart-type de $Y$, lorsque les autres prédicteurs sont maintenus constants.
+
+Dans **multreg**, le tableau du modèle complet présente à la fois le coefficient non standardisé et le **Beta standardisé**.
+
+## À quoi servent les coefficients standardisés?
+
+Leur principal avantage est de placer les prédicteurs sur une échelle commune. Cette propriété est particulièrement utile dans **multreg**, puisque les $X$ simulés ne sont pas standardisés après leur génération et peuvent donc posséder des variances différentes.
+
+Supposons que
+
+$$
+b_1=b_2=0.50,
+$$
+
+mais que $X_1$ soit beaucoup plus dispersé que $X_2$. Les deux coefficients non standardisés sont identiques, mais une variation typique de $X_1$ peut correspondre à une variation prédite de $Y$ beaucoup plus grande.
+
+Les coefficients standardisés rendent cette différence plus visible.
+
+Ils ne constituent toutefois pas une mesure universelle et définitive de « l'importance » des prédicteurs. Lorsque les prédicteurs sont corrélés, la notion d'importance dépend de la façon dont la variance partagée est traitée. **multreg** fournit donc également d'autres indicateurs, notamment les corrélations partielles, les corrélations semi-partielles et l'importance relative.
+
+## Le modèle complet avec les données simulées
+
+Les données simulées permettent une lecture particulièrement instructive du tableau des coefficients.
+
+Le générateur utilise
+
+$$
+Y=\beta_1X_1+\beta_2X_2+\cdots+\beta_pX_p+\varepsilon.
+$$
+
+Les paramètres $\beta_j$ correspondent aux effets directs définis sur $Y$. Lorsque le modèle complet contient tous les prédicteurs qui ont servi à générer $Y$, les coefficients $b_j$ estimés dans l'échantillon visent ces paramètres directs.
+
+On peut donc comparer
+
+$$
+\beta_j
+\quad\text{et}\quad
+b_j.
+$$
+
+Cette comparaison ne doit pas être comprise comme un examen où l'estimation serait « correcte » uniquement si les deux nombres sont identiques. Le coefficient $b_j$ dépend de l'échantillon particulier qui a été généré.
+
+La bonne question est plutôt : **l'estimation est-elle raisonnablement compatible avec le paramètre de population compte tenu de l'incertitude d'échantillonnage?**
+
+## Effet direct et effet total : ne pas les confondre
+
+Le chapitre précédent a montré qu'un prédicteur peut avoir un effet direct sur $Y$ et, en raison de la structure entre les $X$, un ou plusieurs effets indirects.
+
+Supposons que
+
+$$
+X_1\longrightarrow X_2\longrightarrow Y
+$$
+
+et que $X_1$ possède également un chemin direct vers $Y$.
+
+Le tableau **Structure** peut alors indiquer pour $X_1$ :
+
+$$
+\text{effet direct}=0.30,
+$$
+
+$$
+\text{effet indirect}=0.25,
+$$
+
+et donc
+
+$$
+\text{effet total}=0.55.
+$$
+
+Si le modèle complet contient simultanément $X_1$ et $X_2$, le coefficient de $X_1$ vise l'effet **direct** de $X_1$ dans l'équation de génération de $Y$, et non son effet total.
+
+C'est logique : maintenir $X_2$ constant bloque statistiquement la variation de $X_1$ qui se transmet à $Y$ par $X_2$.
+
+::: {.callout-note title="Une comparaison particulièrement utile dans multreg"}
+Pour les données simulées, comparez le coefficient non standardisé estimé du modèle complet à l'**effet direct vrai**, et non automatiquement à l'effet total présenté dans **Données > Statistiques descriptives > Structure**.
+:::
+
+Cette distinction fournit un pont naturel vers l'analyse de chemins, mais elle ne transforme pas la régression multiple en méthode d'identification causale. Ici, nous connaissons les chemins uniquement parce que le générateur les a définis.
+
+## La valeur prédite et le résidu
+
+Une fois les coefficients estimés, le modèle produit pour chaque observation une valeur prédite
+
+$$
+\hat{Y}_i=b_0+b_1X_{i1}+\cdots+b_pX_{ip}.
+$$
+
+Le résidu est
+
+$$
+e_i=Y_i-\hat{Y}_i.
+$$
+
+Si $e_i>0$, la valeur observée est supérieure à la prédiction du modèle. Si $e_i<0$, elle est inférieure.
+
+Les résidus représentent donc ce que le modèle n'a pas expliqué pour chaque observation. Leur étude sera essentielle dans les chapitres consacrés aux postulats et aux observations influentes.
+
+Pour le moment, il suffit de retenir que le modèle décompose conceptuellement chaque observation en
+
+$$
+Y_i=\hat{Y}_i+e_i.
+$$
+
+Cette décomposition est à la base des mesures globales d'ajustement.
+
+## Décomposer la variabilité de Y
+
+La régression cherche à expliquer pourquoi les valeurs de $Y$ diffèrent les unes des autres. La variabilité totale autour de la moyenne peut être mesurée par
+
+$$
+SC_{\text{totale}}
+=
+\sum_{i=1}^{n}(Y_i-\bar{Y})^2.
+$$
+
+Une partie de cette variation est reproduite par les prédictions du modèle :
+
+$$
+SC_{\text{régression}}
+=
+\sum_{i=1}^{n}(\hat{Y}_i-\bar{Y})^2.
+$$
+
+La partie qui demeure dans les résidus est
+
+$$
+SC_{\text{résiduelle}}
+=
+\sum_{i=1}^{n}(Y_i-\hat{Y}_i)^2.
+$$
+
+Dans la régression linéaire avec constante,
+
+$$
+SC_{\text{totale}}
+=
+SC_{\text{régression}}
++
+SC_{\text{résiduelle}}.
+$$
+
+Cette décomposition conduit directement au coefficient de détermination.
+
+## Le coefficient de détermination R²
+
+Le $R^2$ représente la proportion de la variabilité totale de $Y$ expliquée par l'ensemble des prédicteurs du modèle :
+
+$$
+R^2
+=
+\frac{SC_{\text{régression}}}{SC_{\text{totale}}}
+=
+1-\frac{SC_{\text{résiduelle}}}{SC_{\text{totale}}}.
+$$
+
+Si
+
+$$
+R^2=0.62,
+$$
+
+on peut dire que le modèle explique 62 % de la variance observée de $Y$ dans l'échantillon.
+
+Cette formulation doit être interprétée avec précision. Elle ne signifie pas que 62 % de chaque valeur individuelle de $Y$ est « causée » par les prédicteurs. Le $R^2$ décrit la proportion de la **variance observée** qui est associée à la prédiction linéaire produite par le modèle.
+
+Dans **multreg**, $R^2$ constitue l'une des premières mesures globales permettant d'évaluer jusqu'à quel point le modèle complet reproduit les différences observées dans $Y$.
+
+## Un R² élevé est-il nécessairement bon?
+
+Un $R^2$ élevé indique que les prédicteurs reproduisent une grande partie de la variance de $Y$ dans l'échantillon. C'est une information importante, mais elle ne suffit pas pour juger la qualité scientifique d'un modèle.
+
+Un modèle peut présenter un $R^2$ élevé tout en reposant sur une mauvaise spécification, des observations très influentes ou des prédicteurs redondants. À l'inverse, dans certains domaines où les comportements sont fortement variables, un $R^2$ modéré peut être substantiellement intéressant.
+
+La grandeur souhaitable de $R^2$ dépend donc du contexte, de l'objectif de l'analyse et de la variabilité intrinsèque du phénomène étudié.
+
+Le $R^2$ ne permet pas non plus de conclure à la causalité. Une forte capacité explicative ou prédictive ne révèle pas automatiquement le mécanisme qui produit les données.
+
+## Pourquoi R² ne peut-il pas diminuer lorsqu'on ajoute un prédicteur?
+
+En moindres carrés ordinaires, ajouter un prédicteur au modèle ne peut pas augmenter la somme des carrés résiduelle minimale. Le nouveau modèle pourrait toujours attribuer un coefficient nul au prédicteur supplémentaire et reproduire exactement l'ancien ajustement.
+
+Par conséquent,
+
+$$
+R^2_{\text{nouveau}}\geq R^2_{\text{ancien}}.
+$$
+
+Cette propriété est mathématique. Elle ne signifie pas que chaque variable ajoutée possède une valeur substantielle.
+
+Même un prédicteur sans relation réelle avec $Y$ peut capter par hasard une petite quantité de variation dans l'échantillon et faire augmenter légèrement $R^2$.
+
+C'est l'une des raisons pour lesquelles on examine également le $R^2$ ajusté.
+
+## Le R² ajusté
+
+Le $R^2$ ajusté tient compte du nombre de prédicteurs relativement à la taille de l'échantillon. Une forme courante est
+
+$$
+R^2_{\text{ajusté}}
+=
+1-
+(1-R^2)
+\frac{n-1}{n-p-1},
+$$
+
+où $n$ est la taille de l'échantillon et $p$ le nombre de prédicteurs.
+
+Contrairement au $R^2$ ordinaire, le $R^2$ ajusté peut diminuer lorsqu'un prédicteur est ajouté. Le nouveau prédicteur doit améliorer suffisamment l'ajustement pour compenser l'augmentation de complexité.
+
+Le $R^2$ ajusté est donc utile lorsqu'on souhaite comparer des modèles comportant des nombres différents de prédicteurs.
+
+Il ne constitue cependant pas une pénalité universelle ni un critère absolu de sélection. Il demeure une mesure descriptive de l'ajustement corrigée pour la taille du modèle.
+
+## Tester le modèle dans son ensemble
+
+Au-delà de la proportion de variance expliquée, on peut tester si l'ensemble des prédicteurs apporte une amélioration par rapport à un modèle contenant seulement une constante.
+
+L'hypothèse nulle du test global est
+
+$$
+H_0:\beta_1=\beta_2=\cdots=\beta_p=0.
+$$
+
+L'hypothèse alternative est qu'au moins un coefficient de pente est différent de zéro.
+
+Le test utilise une statistique $F$ qui compare la variance expliquée par le modèle à la variance résiduelle :
+
+$$
+F
+=
+\frac{SC_{\text{régression}}/p}
+{SC_{\text{résiduelle}}/(n-p-1)}.
+$$
+
+Une statistique $F$ suffisamment grande conduit à rejeter l'hypothèse selon laquelle tous les coefficients de pente sont simultanément nuls.
+
+Le test global répond donc à la question :
+
+> L'ensemble des prédicteurs améliore-t-il la prédiction de $Y$ par rapport à un modèle sans prédicteur?
+
+Il ne dit pas quels prédicteurs sont responsables de cette amélioration. Pour cela, il faut examiner les coefficients individuels et d'autres mesures de contribution.
+
+## Significativité globale et significativité individuelle
+
+Un modèle peut être globalement significatif alors que certains coefficients individuels ne le sont pas.
+
+Il n'y a aucune contradiction. Le test $F$ global examine une hypothèse portant simultanément sur l'ensemble des coefficients :
+
+$$
+\beta_1=\cdots=\beta_p=0.
+$$
+
+Les tests individuels examinent plutôt, pour chaque prédicteur,
+
+$$
+H_0:\beta_j=0,
+$$
+
+conditionnellement à la présence des autres variables.
+
+Lorsque les prédicteurs sont corrélés, l'ensemble peut expliquer une quantité substantielle de variance même si leur contribution unique est difficile à attribuer précisément à chacun d'eux.
+
+Cette situation est particulièrement importante dans l'étude de la colinéarité.
+
+## Tester un coefficient individuel
+
+Pour chaque coefficient, on peut construire une statistique
+
+$$
+t_j
+=
+\frac{b_j}{SE(b_j)},
+$$
+
+où $SE(b_j)$ est l'erreur-type de l'estimation.
+
+L'erreur-type mesure l'incertitude d'échantillonnage associée au coefficient. Une estimation importante relativement à son erreur-type produit une valeur absolue de $t$ plus grande.
+
+Le test évalue
+
+$$
+H_0:\beta_j=0.
+$$
+
+Une petite valeur de $p$ fournit des données peu compatibles avec l'hypothèse d'un coefficient de population nul, sous les hypothèses du modèle.
+
+Il est préférable de ne pas réduire l'interprétation à une classification « significatif / non significatif ». La grandeur du coefficient, son unité, son incertitude, le contexte substantiel et les autres mesures de contribution doivent également être considérés.
+
+## Coefficient estimé et précision
+
+Deux prédicteurs peuvent avoir des coefficients estimés de même grandeur tout en ayant des niveaux d'incertitude très différents.
+
+Par exemple,
+
+$$
+b_1=0.50,\qquad SE(b_1)=0.08
+$$
+
+et
+
+$$
+b_2=0.50,\qquad SE(b_2)=0.30.
+$$
+
+Les estimations ponctuelles sont identiques, mais la première est beaucoup plus précise.
+
+Cette différence peut provenir de plusieurs facteurs : taille de l'échantillon, dispersion du prédicteur, variance résiduelle et relations entre les prédicteurs.
+
+Ainsi, interpréter un coefficient exige de distinguer sa **grandeur estimée** de la **précision avec laquelle cette grandeur est estimée**.
+
+## L'ANOVA du modèle
+
+La présentation ANOVA d'une régression organise la décomposition de la variabilité de $Y$ en sommes des carrés. Dans **multreg**, le tableau ANOVA identifie explicitement les sommes des carrés **Type I**, c'est-à-dire séquentielles.
+
+![Tableau ANOVA de l'onglet **Analyse > Modèle Complet** : sommes des carrés Type I, degrés de liberté, carrés moyens et test $F$ pour chaque prédicteur, selon l'ordre d'entrée courant.](images/multreg-chap03-anova.png){#fig-anova width="90%"}
+
+La @fig-anova illustre la forme de ce tableau : chaque ligne correspond à un prédicteur, dans l'ordre où il apparaît dans la formule du modèle.
+
+Cette précision est essentielle lorsque plusieurs prédicteurs sont présents.
+
+Pour une séquence
+
+$$
+X_1,\ X_2,\ X_3,
+$$
+
+la somme des carrés Type I associée à $X_1$ correspond à ce que $X_1$ explique lorsqu'il entre en premier. Celle de $X_2$ correspond à l'amélioration obtenue en ajoutant $X_2$ après $X_1$. Celle de $X_3$ correspond à l'amélioration obtenue en ajoutant $X_3$ après $X_1$ et $X_2$.
+
+Schématiquement,
+
+$$
+SC(X_1),
+$$
+
+$$
+SC(X_2\mid X_1),
+$$
+
+$$
+SC(X_3\mid X_1,X_2).
+$$
+
+Ces quantités dépendent donc de l'ordre des prédicteurs lorsque ceux-ci partagent de la variance.
+
+## Pourquoi les sommes des carrés Type I dépendent-elles de l'ordre?
+
+Supposons que $X_1$ et $X_2$ soient fortement corrélés et tous deux associés à $Y$. Une partie de la variance de $Y$ qu'ils peuvent expliquer est commune.
+
+Si $X_1$ entre en premier, cette variance partagée peut être attribuée en grande partie à $X_1$. Lorsque $X_2$ entre ensuite, il ne reçoit que l'amélioration supplémentaire qu'il apporte au-delà de $X_1$.
+
+Si l'ordre est inversé, $X_2$ peut recevoir cette variance commune en premier.
+
+Ainsi,
+
+$$
+SC(X_1)+SC(X_2\mid X_1)
+$$
+
+et
+
+$$
+SC(X_2)+SC(X_1\mid X_2)
+$$
+
+peuvent mener au même ajustement final du modèle à deux prédicteurs, alors que la répartition séquentielle entre les variables diffère.
+
+::: {.callout-warning title="Séquentiel ne signifie pas causal"}
+L'ordre utilisé pour calculer les sommes des carrés Type I décrit une séquence analytique. Il ne prouve pas que la première variable précède causalement la deuxième, ni que la seconde constitue un mécanisme par lequel agit la première.
+:::
+
+Cette logique sera développée dans le chapitre consacré à la régression hiérarchique.
+
+## Le modèle final ne dépend pas de l'ordre d'écriture des prédicteurs
+
+Il faut distinguer deux questions.
+
+Les **sommes des carrés Type I** dépendent de l'ordre d'entrée des prédicteurs parce qu'elles mesurent des améliorations séquentielles.
+
+En revanche, si le même ensemble de prédicteurs est finalement inclus dans le modèle, les coefficients du modèle complet et son $R^2$ final ne changent pas simplement parce que l'on écrit les variables dans un ordre différent.
+
+Le modèle
+
+$$
+Y\sim X_1+X_2+X_3
+$$
+
+et le modèle
+
+$$
+Y\sim X_3+X_1+X_2
+$$
+
+contiennent le même espace de prédiction. Ce qui change dans une décomposition séquentielle est l'attribution de la variance au moment où chaque variable est ajoutée, non le modèle complet obtenu à la fin.
+
+Cette distinction est indispensable pour interpréter correctement les résultats de **multreg**.
+
+## Corrélation partielle
+
+Le tableau du modèle complet présente également la **corrélation partielle**.
+
+Pour comprendre cette mesure, supposons que l'on s'intéresse à $X_1$ en contrôlant $X_2,\ldots,X_p$. On retire d'abord de $X_1$ la partie linéaire associée aux autres prédicteurs. On retire également de $Y$ la partie associée à ces mêmes prédicteurs. La corrélation entre les deux ensembles de résidus correspond à la corrélation partielle.
+
+Elle répond donc approximativement à la question :
+
+> Quelle est la force de la relation entre $X_1$ et $Y$ une fois retirée, des deux variables, la variation linéaire associée aux autres prédicteurs?
+
+La corrélation partielle est une mesure standardisée de relation conditionnelle. Son signe correspond à celui du coefficient de régression dans le même modèle.
+
+## Corrélation semi-partielle
+
+La **corrélation semi-partielle**, aussi appelée corrélation *part*, procède différemment.
+
+On retire des autres prédicteurs la variation contenue dans $X_1$, mais on laisse $Y$ dans son état original. On corrèle alors la partie unique de $X_1$ avec $Y$.
+
+Cette mesure répond à une question particulièrement utile :
+
+> Quelle relation la partie de $X_1$ qui n'est pas partagée avec les autres prédicteurs entretient-elle avec la totalité de la variation de $Y$?
+
+Son carré possède une interprétation directe en termes de variance expliquée :
+
+$$
+sr_j^2
+$$
+
+correspond à la proportion de variance totale de $Y$ expliquée **uniquement** par $X_j$, au-delà des autres prédicteurs du modèle.
+
+## Corrélation partielle et semi-partielle : une différence importante
+
+Les deux mesures contrôlent les autres prédicteurs, mais leur dénominateur conceptuel diffère.
+
+La corrélation partielle considère la relation entre ce qui reste de $X_j$ et ce qui reste de $Y$ après contrôle. Elle mesure donc la force de l'association dans la variance résiduelle disponible.
+
+La corrélation semi-partielle compare plutôt la partie unique de $X_j$ à la variance **totale** de $Y$.
+
+C'est pourquoi
+
+$$
+r_{\text{partiel}}^2
+$$
+
+et
+
+$$
+sr^2
+$$
+
+ne répondent pas à la même question.
+
+Pour évaluer la quantité unique de variance totale de $Y$ attribuable à un prédicteur, la corrélation semi-partielle au carré est la mesure la plus directement interprétable.
+
+## Le lien entre sr² et l'augmentation de R²
+
+Supposons qu'un modèle contient tous les prédicteurs sauf $X_j$, puis que l'on ajoute $X_j$ en dernier.
+
+L'augmentation de $R^2$ produite par cet ajout est
+
+$$
+\Delta R^2=R^2_{\text{complet}}-R^2_{\text{sans }X_j}.
+$$
+
+Dans la régression linéaire ordinaire,
+
+$$
+\Delta R^2=sr_j^2.
+$$
+
+La corrélation semi-partielle relie donc directement le tableau des coefficients à la logique des modèles emboîtés : elle indique ce que le prédicteur apporte de façon unique lorsqu'il est considéré après tous les autres.
+
+Cette quantité ne représente toutefois pas toute l'information de $X_j$ pertinente pour $Y$, car une partie peut être partagée avec d'autres prédicteurs.
+
+## Variance unique et variance partagée
+
+Supposons que deux prédicteurs expliquent ensemble 50 % de la variance de $Y$ :
+
+$$
+R^2=0.50.
+$$
+
+Il serait incorrect de supposer que cette variance peut toujours être répartie sans ambiguïté en deux portions appartenant exclusivement à $X_1$ et $X_2$.
+
+Une partie peut être uniquement associée à $X_1$, une autre uniquement à $X_2$, et une troisième peut être commune aux deux.
+
+Conceptuellement,
+
+$$
+R^2
+=
+U_1+U_2+C,
+$$
+
+où $U_1$ et $U_2$ représentent les contributions uniques et $C$ une composante partagée.
+
+Les corrélations semi-partielles au carré renseignent sur $U_1$ et $U_2$, mais elles n'attribuent pas automatiquement $C$.
+
+Cette difficulté explique pourquoi plusieurs mesures de contribution peuvent donner des classements différents des prédicteurs.
+
+## Pourquoi Beta ne suffit pas pour mesurer l'importance
+
+Le coefficient standardisé est souvent utilisé pour comparer les prédicteurs. Cette pratique peut être raisonnable lorsque les variables sont faiblement corrélées, mais elle devient plus délicate lorsque beaucoup de variance est partagée.
+
+Un Beta mesure une pente conditionnelle standardisée. Il ne constitue pas une décomposition de $R^2$.
+
+Deux prédicteurs peuvent avoir des Betas similaires tout en contribuant différemment à la variance expliquée. Inversement, un prédicteur peut posséder une information importante mais fortement partagée avec d'autres variables, ce qui réduit sa contribution unique.
+
+Il est donc préférable d'examiner plusieurs indicateurs plutôt que de chercher un seul nombre qui résumerait toute la notion d'importance.
+
+## Importance relative
+
+Le tableau de **multreg** fournit une mesure d'**importance relative (%)** fondée sur une décomposition de type LMG.
+
+L'idée générale consiste à répartir le $R^2$ du modèle entre les prédicteurs en tenant compte de tous les ordres possibles dans lesquels ils pourraient entrer dans le modèle.
+
+Pourquoi cette stratégie est-elle utile? Parce que, lorsque les prédicteurs sont corrélés, leur contribution séquentielle dépend de leur position. Un prédicteur qui entre tôt peut recevoir une grande partie de la variance partagée; le même prédicteur entrant tard ne reçoit plus que son apport au-delà des variables déjà présentes.
+
+La méthode LMG considère les différentes positions possibles et moyenne les augmentations de $R^2$ associées à chaque prédicteur.
+
+Pour un prédicteur $X_j$, on peut résumer l'idée par
+
+$$
+LMG_j
+=
+\text{moyenne des }\Delta R^2
+\text{ attribuables à }X_j
+\text{ sur les ordres possibles}.
+$$
+
+Les contributions peuvent ensuite être exprimées en pourcentage de la variance expliquée par le modèle.
+
+## Comment lire l'importance relative en pourcentage?
+
+Supposons que le modèle explique
+
+$$
+R^2=0.60
+$$
+
+et que l'importance relative attribue 40 % de la variance expliquée à $X_1$.
+
+Cela ne signifie pas que $X_1$ explique à lui seul 40 % de toute la variance de $Y$. Il reçoit 40 % du $R^2$ du modèle selon la règle de répartition utilisée.
+
+Sa contribution en proportion de la variance totale de $Y$ serait alors conceptuellement
+
+$$
+0.40\times0.60=0.24.
+$$
+
+L'importance relative répond donc à une question différente de celle du Beta ou de la corrélation semi-partielle. Elle cherche à répartir la variance **expliquée par l'ensemble du modèle**, y compris lorsque cette variance est partagée entre prédicteurs.
+
+::: {.callout-note title="Plusieurs mesures, plusieurs questions"}
+Dans le tableau de **multreg** :
+
+- le coefficient non standardisé décrit une pente dans les unités originales;
+- le Beta décrit une pente conditionnelle standardisée;
+- la corrélation partielle décrit la force de la relation conditionnelle;
+- la corrélation semi-partielle renseigne sur la contribution unique à la variance totale de $Y$;
+- l'importance relative répartit la variance expliquée en tenant compte de la variance partagée.
+
+Ces mesures ne sont pas redondantes.
+:::
+
+## Un exemple conceptuel
+
+Imaginons un modèle avec trois prédicteurs :
+
+$$
+Y=b_0+b_1X_1+b_2X_2+b_3X_3.
+$$
+
+Supposons que $X_1$ et $X_2$ soient fortement corrélés, tandis que $X_3$ soit relativement indépendant des deux autres.
+
+On pourrait observer que $X_1$ et $X_2$ possèdent tous deux de fortes corrélations brutes avec $Y$, mais que leurs corrélations semi-partielles sont modestes. Cela indiquerait qu'une grande partie de l'information qu'ils apportent sur $Y$ est partagée.
+
+$X_3$, en revanche, pourrait présenter une corrélation brute plus faible mais une corrélation semi-partielle relativement importante parce que son information est davantage unique.
+
+L'importance relative pourrait attribuer une part substantielle du $R^2$ à $X_1$ et $X_2$ en répartissant entre eux leur variance commune, alors que la contribution unique de chacun resterait limitée.
+
+Il n'y aurait aucune contradiction entre ces résultats. Ils décriraient simplement différentes dimensions de la contribution des prédicteurs.
+
+## Signification statistique et importance pratique
+
+Une petite valeur de $p$ ne signifie pas qu'un effet est important au sens substantiel. Avec un grand échantillon, un coefficient très faible peut être estimé avec suffisamment de précision pour être statistiquement différent de zéro.
+
+Inversement, un effet potentiellement important peut être estimé avec une grande incertitude dans un petit échantillon.
+
+L'interprétation devrait donc combiner plusieurs éléments :
+
+- le signe et la grandeur du coefficient;
+- les unités dans lesquelles il est exprimé;
+- son incertitude;
+- la contribution unique et partagée du prédicteur;
+- la qualité globale du modèle;
+- le contexte scientifique.
+
+La significativité statistique répond à une question d'incertitude. Elle ne remplace ni l'interprétation de la taille de l'effet ni le jugement substantiel.
+
+## Association, explication et prédiction
+
+Le modèle complet peut être utilisé dans plusieurs perspectives, qu'il faut distinguer.
+
+Dans une perspective **associative**, on cherche à caractériser les relations conditionnelles entre $Y$ et les prédicteurs.
+
+Dans une perspective **explicative**, on cherche à comprendre quelles variables sont associées à la variation de $Y$ dans le cadre d'un modèle théoriquement motivé.
+
+Dans une perspective **prédictive**, la priorité est la capacité du modèle à produire de bonnes prédictions pour de nouvelles observations.
+
+Ces objectifs se recoupent parfois, mais ils ne sont pas identiques. Un prédicteur utile pour améliorer la prédiction n'est pas nécessairement une cause de $Y$. Un coefficient causalement interprétable exige davantage qu'une bonne performance statistique.
+
+## Le modèle complet n'est pas une carte causale
+
+Avec les données simulées de **multreg**, nous connaissons la structure génératrice parce qu'elle a été définie avant la création de l'échantillon. Cette situation peut rendre très tentante une interprétation causale des coefficients.
+
+Il faut néanmoins distinguer le rôle pédagogique de la simulation de ce qu'une régression permet de conclure dans une étude réelle.
+
+Dans les données simulées, nous pouvons dire qu'un coefficient du modèle complet vise un effet direct du générateur parce que nous savons comment $Y$ a été construit.
+
+Dans des données réelles, le coefficient de $X_j$ est d'abord une **relation conditionnelle estimée**. Son interprétation causale dépend de la validité d'hypothèses supplémentaires : choix des variables de contrôle, absence de facteurs confondants pertinents non mesurés, temporalité cohérente, qualité des mesures et adéquation du modèle, entre autres.
+
+La régression calcule une relation conditionnelle. La théorie et le plan de recherche déterminent ce que cette relation peut raisonnablement signifier.
+
+## Lire le modèle complet dans multreg
+
+Une lecture efficace de l'onglet **Analyse** ne consiste pas à parcourir mécaniquement les valeurs de $p$.
+
+![Table des coefficients de l'onglet **Analyse > Modèle Complet** : coefficient non standardisé, Beta, erreur-type, statistique $t$, valeur $p$, corrélations partielle et semi-partielle, et importance relative.](images/multreg-chap03-coefficients.png){#fig-coefficients-complet width="95%"}
+
+La @fig-coefficients-complet montre l'ensemble des colonnes disponibles pour chaque prédicteur.
+
+Il est préférable de commencer par le modèle dans son ensemble. Examinez $R^2$ et $R^2$ ajusté afin d'évaluer la quantité de variance expliquée, puis le test global afin de déterminer si l'ensemble des prédicteurs apporte une information statistiquement détectable.
+
+Passez ensuite aux coefficients. Pour chaque prédicteur, examinez d'abord le signe et la grandeur du coefficient non standardisé, puis le Beta standardisé. Comparez cette information aux corrélations partielles et semi-partielles afin de distinguer la force de la relation conditionnelle et la contribution unique.
+
+Enfin, utilisez l'importance relative pour replacer chaque prédicteur dans la répartition globale de la variance expliquée.
+
+Avec les données simulées, ajoutez une étape supplémentaire : retournez au sous-onglet **Structure** et comparez les coefficients estimés aux effets directs vrais du générateur.
+
+## Une démarche d'interprétation en cinq questions
+
+Devant un modèle complet, cinq questions permettent d'organiser l'analyse.
+
+### Le modèle explique-t-il une part appréciable de Y?
+
+Examinez $R^2$ et $R^2$ ajusté. Interprétez leur grandeur dans le contexte de la question étudiée plutôt qu'à partir d'un seuil universel.
+
+### L'ensemble des prédicteurs apporte-t-il de l'information?
+
+Examinez le test $F$ global. Il indique si le modèle avec prédicteurs améliore statistiquement l'ajustement par rapport au modèle contenant seulement une constante.
+
+### Quelle est la relation conditionnelle de chaque prédicteur avec Y?
+
+Examinez les coefficients non standardisés, les Betas et leur incertitude. Interprétez les signes et les unités avant de vous concentrer sur les valeurs de $p$.
+
+### Quelle information est unique et quelle information est partagée?
+
+Comparez les corrélations partielles, semi-partielles et l'importance relative. Des divergences entre ces mesures sont souvent informatives plutôt que problématiques.
+
+### L'interprétation proposée dépasse-t-elle ce que le modèle permet de conclure?
+
+Vérifiez que vous ne transformez pas automatiquement une association conditionnelle en mécanisme causal. Avec des données simulées, distinguez toujours ce que vous savez grâce au générateur de ce que la régression aurait permis de découvrir seule.
+
+## Une activité avec multreg
+
+Générez un jeu de données avec au moins trois prédicteurs et choisissez une structure dans laquelle certaines variables indépendantes sont reliées entre elles. Donnez aux prédicteurs des effets directs différents sur $Y$.
+
+Avant d'ouvrir l'onglet **Analyse**, examinez les relations entre variables et notez quel prédicteur semble le plus fortement associé à $Y$.
+
+Ajustez ensuite le modèle complet avec tous les prédicteurs générés.
+
+Comparez pour chaque variable :
+
+- sa corrélation brute avec $Y$;
+- son coefficient non standardisé;
+- son Beta standardisé;
+- sa corrélation partielle;
+- sa corrélation semi-partielle;
+- son importance relative.
+
+Retournez ensuite dans **Données > Statistiques descriptives > Structure** et comparez le coefficient non standardisé estimé à l'effet direct vrai du générateur.
+
+Les classements sont-ils identiques selon toutes les mesures? Le prédicteur le plus corrélé avec $Y$ est-il celui qui possède l'effet direct le plus élevé? Une variable ayant un effet indirect important semble-t-elle particulièrement forte dans sa relation brute avec $Y$? Les coefficients estimés reproduisent-ils exactement les paramètres vrais?
+
+L'objectif n'est pas d'obtenir une configuration particulière, mais d'apprendre à expliquer pourquoi plusieurs mesures apparemment différentes peuvent toutes être correctes.
+
+## Préparer la suite : de la pente à la contribution
+
+Le modèle complet fournit déjà plusieurs façons de décrire chaque prédicteur. Cette richesse soulève une question importante : que signifie exactement dire qu'une variable est « importante »?
+
+La plus grande corrélation brute? Le plus grand coefficient non standardisé? Le Beta le plus élevé? La plus grande contribution unique? La plus grande part de variance expliquée lorsque la variance partagée est répartie entre les prédicteurs?
+
+Il n'existe pas de réponse unique indépendante de la question posée.
+
+Le prochain chapitre approfondira précisément la **contribution des prédicteurs**. Il examinera de façon systématique la variance unique et partagée, les corrélations partielles et semi-partielles et l'importance relative, afin de montrer pourquoi plusieurs indicateurs sont nécessaires pour comprendre le rôle d'une variable dans une régression multiple.
+
+::: {.callout-warning title="Pièges classiques"}
+- Interpréter un coefficient non standardisé comme s'il décrivait la relation brute entre $X_j$ et $Y$, plutôt qu'une relation conditionnelle aux autres prédicteurs.
+- Conclure qu'un modèle est « bon » uniquement parce que son $R^2$ est élevé, sans examiner la spécification, les observations influentes ou la redondance entre prédicteurs.
+- Interpréter les sommes des carrés Type I comme une mesure fixe de la contribution d'un prédicteur, sans tenir compte de leur dépendance à l'ordre d'entrée.
+- Utiliser le Beta standardisé comme mesure unique et définitive de l'importance d'un prédicteur, en particulier lorsque les prédicteurs sont fortement corrélés.
+- Comparer, pour des données simulées, un coefficient du modèle complet à l'effet **total** plutôt qu'à l'effet **direct** vrai du générateur.
+:::
+
+## À retenir
+
+Le modèle complet estime simultanément les relations entre $Y$ et l'ensemble des prédicteurs retenus. Chaque coefficient non standardisé représente une relation conditionnelle : la variation prédite de $Y$ associée à une unité de $X_j$ lorsque les autres prédicteurs sont maintenus constants.
+
+Les coefficients standardisés placent les pentes sur une échelle commune, mais ils ne constituent pas à eux seuls une mesure complète de l'importance des prédicteurs.
+
+Le $R^2$ décrit la proportion de variance de $Y$ expliquée par le modèle dans l'échantillon. Le $R^2$ ajusté tient compte du nombre de prédicteurs et peut diminuer lorsque l'ajout d'une variable n'améliore pas suffisamment l'ajustement. Le test $F$ global évalue si l'ensemble des prédicteurs apporte de l'information par rapport à un modèle sans prédicteur.
+
+Les sommes des carrés Type I présentées dans **multreg** sont séquentielles. Leur attribution aux prédicteurs dépend de l'ordre lorsque ceux-ci partagent de la variance. Cette dépendance ne doit jamais être interprétée comme une preuve d'ordre causal.
+
+Les corrélations partielles et semi-partielles décrivent des aspects différents de la relation conditionnelle. Le carré de la corrélation semi-partielle correspond à la contribution unique du prédicteur à la variance totale de $Y$, tandis que l'importance relative cherche à répartir le $R^2$ en tenant compte de la variance partagée.
+
+Enfin, avec les données simulées, le coefficient non standardisé du modèle complet peut être comparé à l'effet direct vrai du générateur. Cette comparaison est possible parce que la structure de simulation est connue; elle ne signifie pas qu'une régression appliquée à des données réelles permettrait à elle seule de découvrir cette structure.
+
+## Erreurs fréquentes
+
+| Erreur fréquente | Pourquoi c'est trompeur | Ce qu'il faut faire à la place |
+|---|---|---|
+| Lire $b_j$ comme la relation brute entre $X_j$ et $Y$ | $b_j$ est estimé simultanément avec tous les autres prédicteurs et décrit une relation conditionnelle | Comparer explicitement la corrélation brute $r_{X_jY}$ et le coefficient $b_j$ |
+| Juger la qualité d'un modèle uniquement par son $R^2$ | Un $R^2$ élevé peut coexister avec une mauvaise spécification, des observations influentes ou des prédicteurs redondants | Examiner conjointement $R^2$, le test global, les coefficients et les diagnostics |
+| Attribuer une contribution fixe à un prédicteur à partir des sommes des carrés Type I | Ces sommes sont séquentielles : leur valeur dépend de l'ordre d'entrée lorsque les prédicteurs partagent de la variance | Utiliser des mesures moins dépendantes de l'ordre (corrélation semi-partielle, importance relative) pour comparer les prédicteurs |
+| Confondre significativité individuelle non significative et absence de relation | Un test individuel peut manquer de puissance, notamment en présence de colinéarité, sans que l'effet de population soit nul | Considérer l'erreur-type, la taille de l'effet et le contexte substantiel avant de conclure |
+| Comparer, pour des données simulées, un coefficient estimé à l'effet total plutôt qu'à l'effet direct du générateur | Le modèle complet contrôle statistiquement les autres prédicteurs; il cible donc l'effet direct, pas la somme des chemins directs et indirects | Retourner dans **Données > Statistiques descriptives > Structure** et comparer $b_j$ à l'effet direct vrai |
+
+## Quiz
+
+::: {.callout-note title="Question 1 — numérique"}
+Un modèle affiche $R^2 = 0{,}45$ avec $n = 80$ observations et $p = 3$ prédicteurs. Calculez le $R^2$ ajusté (arrondi à trois décimales).
+
+::: {.callout-tip title="Réponse" collapse="true"}
+$$
+R^2_{\text{ajusté}} = 1 - (1-0{,}45)\times\frac{80-1}{80-3-1} = 1 - 0{,}55\times\frac{79}{76} \approx 0{,}428.
+$$
+:::
+:::
+
+::: {.callout-note title="Question 2 — vrai ou faux"}
+Si l'on inverse l'ordre d'écriture des prédicteurs dans la formule d'un même modèle (par exemple $Y \sim X_1 + X_2 + X_3$ plutôt que $Y \sim X_3 + X_1 + X_2$), les coefficients du modèle complet et son $R^2$ final changent.
+
+::: {.callout-tip title="Réponse" collapse="true"}
+**Faux.** Les deux formules définissent le même espace de prédiction; le modèle complet final, ses coefficients et son $R^2$ ne dépendent pas de l'ordre d'écriture des prédicteurs. Ce qui dépend de l'ordre, ce sont les sommes des carrés **Type I** (séquentielles), qui attribuent la variance partagée différemment selon l'ordre d'entrée — mais cela concerne la décomposition ANOVA, pas le modèle complet lui-même.
+:::
+:::
+
+::: {.callout-note title="Question 3 — diagnostic de scénario"}
+Dans un modèle avec des données simulées, une analyste compare le coefficient estimé de $X_1$ dans le modèle complet à l'**effet total** de $X_1$ affiché dans **Données > Statistiques descriptives > Structure**, et conclut que le modèle « se trompe » parce que les deux valeurs diffèrent. Que peut-on dire de cette conclusion?
+
+::: {.callout-tip title="Réponse" collapse="true"}
+La comparaison est mal posée, pas le modèle. Lorsque le modèle complet contient tous les prédicteurs qui interviennent dans la structure génératrice, le coefficient estimé de $X_1$ vise l'**effet direct** défini dans le générateur — puisque les autres prédicteurs (y compris ceux qui transmettent un effet indirect de $X_1$) sont maintenus constants. L'effet total, lui, inclut en plus les effets indirects transmis par ces mêmes prédicteurs. Comparer $b_1$ à l'effet total revient donc à comparer deux quantités qui ne répondent pas à la même question; la bonne comparaison est entre $b_1$ et l'effet **direct** vrai.
+:::
+:::

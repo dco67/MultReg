@@ -1,0 +1,950 @@
+# Colinéarité entre les prédicteurs
+
+La régression multiple repose précisément sur la possibilité d'étudier plusieurs prédicteurs simultanément. Il est donc normal, et souvent souhaitable, que ces prédicteurs soient reliés entre eux. Des variables complètement indépendantes les unes des autres constituent plutôt un cas particulier.
+
+La difficulté apparaît lorsque certaines relations deviennent suffisamment fortes pour que le modèle ait du mal à distinguer les contributions conditionnelles des prédicteurs. On parle alors de **colinéarité**, ou de **multicolinéarité** lorsque plusieurs variables sont impliquées.
+
+Dans **multreg**, le diagnostic **Colinéarité** de l'onglet **Diagnostics** ne repose pas sur un seul indicateur. Il présente le VIF et la tolérance, mais aussi les valeurs propres, les indices de conditionnement et les proportions de variance. Cette combinaison est importante : la colinéarité est une propriété de la structure multivariée des prédicteurs, et aucun seuil unique ne peut résumer à lui seul toutes les situations.
+
+L'objectif de ce chapitre est de comprendre ce qu'est la colinéarité, pourquoi elle affecte surtout la **précision et la stabilité des coefficients individuels**, comment interpréter les diagnostics disponibles dans **multreg**, et pourquoi une forte relation entre prédicteurs ne signifie pas automatiquement qu'il faut supprimer une variable.
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous devriez être en mesure de :
+
+- expliquer pourquoi la colinéarité affecte la précision et la stabilité des coefficients plutôt que la qualité prédictive globale du modèle;
+- calculer et interpréter le VIF et la tolérance d'un prédicteur;
+- interpréter conjointement les valeurs propres, les indices de conditionnement et les proportions de variance pour repérer une dépendance multivariée;
+- expliquer pourquoi les seuils usuels (VIF > 5 ou 10, indice de conditionnement > 30) sont des repères heuristiques et non des règles de décision absolues;
+- décider, face à une colinéarité importante, si une variable doit être retirée ou si le modèle doit simplement être interprété avec prudence.
+:::
+
+## La colinéarité est une question de redondance
+
+Supposons un modèle à deux prédicteurs :
+
+$$
+Y=\beta_0+\beta_1X_1+\beta_2X_2+\varepsilon.
+$$
+
+Pour estimer $\beta_1$, la régression doit déterminer comment $Y$ varie avec $X_1$ lorsque $X_2$ est maintenu constant. Pour estimer $\beta_2$, elle doit faire l'inverse.
+
+Si $X_1$ et $X_2$ sont peu reliés, les données contiennent beaucoup de configurations où leurs valeurs varient relativement indépendamment. Le modèle dispose alors d'information permettant de distinguer leurs relations avec $Y$.
+
+Si, au contraire, $X_1$ et $X_2$ varient presque toujours ensemble, il devient difficile de savoir quelle partie de leur information commune doit être attribuée à l'un ou à l'autre.
+
+La colinéarité est donc fondamentalement un problème de **redondance de l'information disponible pour estimer des effets conditionnels**.
+
+::: {.callout-important title="Idée centrale"}
+La colinéarité n'introduit généralement pas de biais systématique dans les coefficients de moindres carrés d'un modèle correctement spécifié. Elle augmente surtout leur **variance d'échantillonnage** : moins l'information disponible pour séparer deux prédicteurs redondants est riche, plus leurs coefficients individuels deviennent imprécis et instables — même si le modèle, pris comme un tout, continue de bien prédire $Y$.
+:::
+
+## Colinéarité parfaite
+
+Le cas extrême est la colinéarité parfaite.
+
+Supposons que
+
+$$
+X_2=2X_1.
+$$
+
+Connaître $X_1$ permet alors de connaître exactement $X_2$. Le modèle
+
+$$
+Y=\beta_0+\beta_1X_1+\beta_2X_2+\varepsilon
+$$
+
+peut être réécrit
+
+$$
+Y=\beta_0+(\beta_1+2\beta_2)X_1+\varepsilon.
+$$
+
+Les données peuvent renseigner sur la combinaison
+
+$$
+\beta_1+2\beta_2,
+$$
+
+mais elles ne permettent pas de déterminer séparément $\beta_1$ et $\beta_2$.
+
+Il existe une infinité de paires de coefficients produisant exactement les mêmes valeurs prédites.
+
+Dans ce cas, le problème n'est pas seulement une grande incertitude : les coefficients individuels ne sont tout simplement pas identifiables à partir de ces données.
+
+## Colinéarité forte mais imparfaite
+
+Dans les applications réelles, la situation est généralement moins extrême. Les prédicteurs sont fortement, mais pas parfaitement, reliés.
+
+Supposons par exemple
+
+$$
+r_{X_1X_2}=0.95.
+$$
+
+Il reste une petite quantité de variation indépendante permettant théoriquement de distinguer les coefficients. Mais cette information est limitée.
+
+Le modèle peut alors produire des estimations, mais celles-ci peuvent avoir de grandes erreurs-types et être sensibles aux particularités de l'échantillon.
+
+C'est cette situation que les diagnostics de colinéarité cherchent principalement à repérer.
+
+## Ce que la colinéarité ne signifie pas
+
+Une forte colinéarité ne signifie pas nécessairement que le modèle prédit mal $Y$.
+
+Deux prédicteurs presque redondants peuvent ensemble produire d'excellentes prédictions, même si le modèle a de la difficulté à attribuer précisément leur information commune à chacun.
+
+La colinéarité concerne donc particulièrement l'**interprétation et la précision des coefficients individuels**.
+
+Cette distinction entre prédiction globale et attribution individuelle est essentielle.
+
+::: {.callout-note title="Prédire peut être plus facile qu'attribuer"}
+Un modèle peut savoir assez précisément quelle valeur de $Y$ prédire à partir d'un ensemble de variables fortement corrélées, tout en étant beaucoup moins certain de la contribution conditionnelle exacte de chacune de ces variables.
+:::
+
+## Une intuition géométrique
+
+Avec deux prédicteurs peu corrélés, les observations occupent largement le plan défini par $X_1$ et $X_2$. Il existe des observations ayant des valeurs similaires de $X_1$ mais différentes de $X_2$, et inversement.
+
+Cette diversité permet d'estimer séparément les deux pentes.
+
+Lorsque les prédicteurs sont très fortement corrélés, les observations se concentrent plutôt près d'une ligne dans ce plan. Certaines combinaisons de $X_1$ et $X_2$ sont presque absentes.
+
+Le modèle doit alors estimer une surface de régression à partir d'un nuage de points qui renseigne surtout sur une direction et très peu sur l'autre.
+
+La prédiction le long de la direction bien observée peut être stable, tandis que la séparation des pentes individuelles devient incertaine.
+
+## La matrice des prédicteurs
+
+En notation matricielle, la régression s'écrit
+
+$$
+\mathbf{y}=\mathbf{X}\boldsymbol{\beta}+\boldsymbol{\varepsilon}.
+$$
+
+L'estimateur des moindres carrés est
+
+$$
+\hat{\boldsymbol{\beta}}
+=
+(\mathbf{X}'\mathbf{X})^{-1}\mathbf{X}'\mathbf{y}.
+$$
+
+Cette expression montre pourquoi la structure entre les prédicteurs est importante. Si certaines colonnes de $\mathbf{X}$ sont presque des combinaisons linéaires les unes des autres, la matrice $\mathbf{X}'\mathbf{X}$ devient proche de la singularité.
+
+Son inversion devient alors numériquement et statistiquement délicate.
+
+La matrice peut encore être inversible, mais de petites fluctuations dans les données peuvent produire des changements relativement importants dans certains coefficients.
+
+## Colinéarité et variance des coefficients
+
+Sous les hypothèses classiques de la régression linéaire,
+
+$$
+\operatorname{Var}(\hat{\boldsymbol{\beta}})
+=
+\sigma^2(\mathbf{X}'\mathbf{X})^{-1}.
+$$
+
+La variance résiduelle $\sigma^2$ n'est donc pas la seule source d'incertitude. La géométrie des prédicteurs intervient directement par
+
+$$
+(\mathbf{X}'\mathbf{X})^{-1}.
+$$
+
+Lorsque les prédicteurs deviennent fortement redondants, certains éléments de cette matrice augmentent, ce qui gonfle les erreurs-types des coefficients.
+
+La colinéarité ne crée donc pas nécessairement un biais systématique des coefficients de moindres carrés sous un modèle correctement spécifié. Elle augmente surtout leur **variance d'échantillonnage**.
+
+## Une conséquence : coefficients instables
+
+Supposons que deux échantillons proviennent de la même population et que $X_1$ et $X_2$ soient fortement colinéaires.
+
+Dans le premier échantillon, on pourrait obtenir
+
+$$
+b_1=0.80,\qquad b_2=0.15,
+$$
+
+et dans le second,
+
+$$
+b_1=0.35,\qquad b_2=0.62.
+$$
+
+Les prédictions globales peuvent rester assez semblables parce que les deux variables portent largement la même information. Mais la manière dont cette information est répartie entre les coefficients peut varier fortement.
+
+Cette instabilité est particulièrement problématique si l'objectif principal consiste à interpréter les contributions individuelles.
+
+## Une conséquence : erreurs-types élevées
+
+Un coefficient peut être substantiellement différent de zéro dans la population mais estimé avec une grande erreur-type.
+
+La statistique
+
+$$
+t_j=\frac{b_j}{SE(b_j)}
+$$
+
+peut alors être relativement petite malgré une estimation ponctuelle appréciable.
+
+Il est donc possible d'obtenir un modèle globalement très significatif et un $R^2$ élevé tout en observant plusieurs coefficients individuels peu précis.
+
+Cette situation n'est pas contradictoire. Le modèle peut bien expliquer $Y$ collectivement sans pouvoir déterminer précisément comment répartir l'information entre des prédicteurs redondants.
+
+## Une conséquence : signes surprenants
+
+La colinéarité peut également contribuer à des coefficients dont le signe semble inattendu relativement aux corrélations brutes.
+
+Par exemple,
+
+$$
+r_{X_1Y}>0
+$$
+
+et
+
+$$
+r_{X_2Y}>0,
+$$
+
+mais le modèle multiple peut produire
+
+$$
+b_1>0,\qquad b_2<0.
+$$
+
+Ce résultat n'est pas nécessairement une erreur. Les coefficients représentent des relations conditionnelles, et une forte dépendance entre prédicteurs peut rendre ces relations très différentes des associations marginales.
+
+Un changement de signe doit toutefois inciter à examiner attentivement la structure des prédicteurs, les diagnostics de colinéarité et la stabilité des coefficients.
+
+## Une conséquence : sensibilité au modèle
+
+Lorsqu'un ensemble de prédicteurs est fortement colinéaire, l'ajout ou le retrait d'une variable peut modifier sensiblement les coefficients des autres.
+
+Le graphique d'évolution des coefficients de la régression hiérarchique, étudié au chapitre précédent, peut rendre ce phénomène très visible.
+
+Une trajectoire instable ne prouve pas à elle seule une colinéarité problématique, mais elle constitue un indice qu'il faut mettre en relation avec les diagnostics formels.
+
+La colinéarité est donc un excellent exemple de situation où plusieurs sorties de **multreg** doivent être interprétées ensemble.
+
+## Corrélation élevée et colinéarité
+
+Une corrélation très élevée entre deux prédicteurs constitue un signe évident de colinéarité potentielle.
+
+Mais examiner uniquement les corrélations bivariées ne suffit pas.
+
+Un prédicteur peut être fortement prédit par **une combinaison de plusieurs autres variables** sans être extrêmement corrélé avec chacune d'elles prise séparément.
+
+Par exemple,
+
+$$
+X_3\approx aX_1+bX_2
+$$
+
+peut produire une forte redondance multivariée même si ni $r_{X_1X_3}$ ni $r_{X_2X_3}$ ne semble individuellement extrême.
+
+C'est pourquoi des diagnostics comme le VIF sont nécessaires.
+
+## Le principe du VIF
+
+Pour chaque prédicteur $X_j$, on effectue conceptuellement une régression auxiliaire où ce prédicteur devient la variable dépendante et tous les autres $X$ deviennent les prédicteurs :
+
+$$
+X_j
+=
+\gamma_0+
+\sum_{k\neq j}\gamma_kX_k
++
+u_j.
+$$
+
+On calcule le coefficient de détermination de cette régression :
+
+$$
+R_j^2.
+$$
+
+Si $R_j^2$ est élevé, cela signifie que les autres prédicteurs permettent de reconstruire une grande partie de $X_j$.
+
+Le **Variance Inflation Factor** est
+
+$$
+VIF_j
+=
+\frac{1}{1-R_j^2}.
+$$
+
+Le VIF mesure donc à quel point la variance du coefficient de $X_j$ est gonflée par la dépendance linéaire avec les autres prédicteurs.
+
+## Interpréter le VIF
+
+Si
+
+$$
+R_j^2=0,
+$$
+
+les autres prédicteurs n'expliquent aucune variation de $X_j$ et
+
+$$
+VIF_j=1.
+$$
+
+Il n'y a alors aucun gonflement de variance attribuable à la colinéarité avec les autres prédicteurs.
+
+Si
+
+$$
+R_j^2=0.80,
+$$
+
+alors
+
+$$
+VIF_j=\frac{1}{0.20}=5.
+$$
+
+La variance du coefficient est cinq fois plus grande que dans une situation comparable où $X_j$ ne serait pas linéairement relié aux autres prédicteurs.
+
+Comme l'erreur-type est la racine carrée de la variance, son facteur d'inflation est
+
+$$
+\sqrt{VIF_j}.
+$$
+
+Pour un VIF de 5,
+
+$$
+\sqrt{5}\approx2.24.
+$$
+
+L'erreur-type est donc environ 2.24 fois celle que l'on obtiendrait en l'absence de cette colinéarité, toutes choses égales par ailleurs.
+
+![Tableau **VIF et tolérance** de l'onglet Diagnostics > Colinéarité, présentant pour chaque prédicteur son $R_j^2$, son VIF et sa tolérance.](images/multreg-chap06-vif.png){#fig-vif width="80%"}
+
+La @fig-vif montre la forme de ce tableau dans **multreg**, avec un prédicteur par ligne.
+
+## La tolérance
+
+La **tolérance** est directement liée au VIF :
+
+$$
+Tol_j=1-R_j^2.
+$$
+
+Par conséquent,
+
+$$
+Tol_j=\frac{1}{VIF_j}.
+$$
+
+Une grande tolérance indique qu'une proportion importante de la variance de $X_j$ n'est pas expliquée par les autres prédicteurs.
+
+Une faible tolérance indique au contraire que $X_j$ est largement redondant avec eux.
+
+Par exemple,
+
+$$
+VIF=5
+$$
+
+correspond à
+
+$$
+Tol=0.20.
+$$
+
+Les deux indicateurs transmettent donc la même information sous des échelles inverses.
+
+## Les seuils de VIF sont des repères, pas des lois
+
+On rencontre fréquemment des règles comme
+
+$$
+VIF>5
+$$
+
+ou
+
+$$
+VIF>10.
+$$
+
+De même, une tolérance inférieure à 0.20 ou 0.10 est parfois considérée comme préoccupante.
+
+Ces valeurs peuvent servir de repères, mais elles ne constituent pas des frontières universelles séparant un modèle « valide » d'un modèle « invalide ».
+
+Un VIF de 4.9 n'est pas soudainement rassurant alors qu'un VIF de 5.1 serait catastrophique.
+
+L'importance pratique de la colinéarité dépend de l'objectif de l'analyse, de la précision requise, de la taille de l'échantillon, de la force des effets et de la structure globale du modèle.
+
+::: {.callout-warning title="Éviter le diagnostic par seuil automatique"}
+Le VIF doit être interprété comme un indicateur continu de redondance et de gonflement de variance. Les seuils usuels sont des repères heuristiques, non des tests formels.
+:::
+
+## Pourquoi le VIF ne suffit pas toujours
+
+Le VIF est calculé séparément pour chaque prédicteur. Il indique dans quelle mesure une variable peut être prédite à partir de toutes les autres.
+
+Cette information est très utile, mais elle ne décrit pas directement **quelles dimensions de l'ensemble des prédicteurs sont presque dépendantes** ni quels groupes de coefficients sont affectés par la même dépendance.
+
+Les valeurs propres, les indices de conditionnement et les proportions de variance permettent d'examiner cette structure de façon plus globale.
+
+C'est pourquoi **multreg** fournit ces diagnostics en complément du VIF et de la tolérance.
+
+## Standardisation et diagnostic structurel
+
+Les diagnostics fondés sur les valeurs propres et les indices de conditionnement doivent être construits de manière à ce que les différences arbitraires d'échelle entre prédicteurs ne dominent pas l'analyse.
+
+L'idée est d'examiner la géométrie de la matrice des prédicteurs après une mise à l'échelle appropriée.
+
+Cette précaution est particulièrement pertinente dans **multreg**, puisque les prédicteurs simulés ne sont pas standardisés après leur génération et peuvent avoir des variances différentes.
+
+L'objectif des indices de conditionnement n'est pas de signaler qu'une variable est simplement mesurée dans de grandes unités, mais de détecter des **dépendances linéaires** entre les colonnes du modèle.
+
+## Les valeurs propres
+
+Considérons une matrice décrivant la structure des prédicteurs après mise à l'échelle appropriée. Sa décomposition spectrale produit des valeurs propres
+
+$$
+\lambda_1,\lambda_2,\ldots,\lambda_p.
+$$
+
+Chaque valeur propre représente la quantité de variation associée à une direction particulière dans l'espace des prédicteurs.
+
+Une grande valeur propre correspond à une direction où les données varient substantiellement.
+
+Une valeur propre très petite indique au contraire une direction où il existe très peu de variation indépendante.
+
+C'est précisément ce que l'on attend lorsqu'une combinaison linéaire de prédicteurs est presque redondante.
+
+## Une intuition avec deux prédicteurs
+
+Si deux prédicteurs standardisés sont presque identiques, la majorité de leur variation se trouve dans une direction correspondant approximativement à
+
+$$
+X_1+X_2.
+$$
+
+Il reste très peu de variation dans la direction opposée
+
+$$
+X_1-X_2.
+$$
+
+La première direction possède une grande valeur propre; la seconde, une valeur propre très petite.
+
+Cette petite valeur propre indique que les données contiennent peu d'information permettant de distinguer les deux variables.
+
+C'est une autre manière de voir le même problème que celui révélé par un VIF élevé.
+
+## L'indice de conditionnement
+
+L'indice de conditionnement associé à une dimension $k$ compare la plus grande valeur propre à la valeur propre de cette dimension :
+
+$$
+CI_k
+=
+\sqrt{
+\frac{\lambda_{\max}}{\lambda_k}
+}.
+$$
+
+Pour la dimension associée à la plus grande valeur propre,
+
+$$
+CI=1.
+$$
+
+Lorsque $\lambda_k$ devient petite, l'indice de conditionnement augmente.
+
+Une valeur élevée indique donc une direction presque dégénérée dans l'espace des prédicteurs.
+
+## Repères usuels pour l'indice de conditionnement
+
+On rencontre souvent des repères approximatifs tels que :
+
+- indices inférieurs à environ 10 : peu préoccupants;
+- indices entre environ 10 et 30 : dépendance à examiner;
+- indices supérieurs à environ 30 : possibilité d'une colinéarité importante.
+
+Ces catégories ne doivent pas davantage être traitées comme des lois absolues que les seuils du VIF.
+
+Un indice de conditionnement élevé indique une **dimension potentiellement problématique**. Il faut ensuite déterminer quels coefficients sont associés à cette dimension.
+
+C'est le rôle des proportions de variance.
+
+## Les proportions de variance
+
+Pour chaque coefficient, la variance de son estimation peut être décomposée selon les dimensions définies par les valeurs propres.
+
+Les **proportions de variance** indiquent quelle part de la variance d'un coefficient est associée à chacune de ces dimensions.
+
+L'interprétation devient particulièrement intéressante lorsqu'une dimension présente simultanément :
+
+1. un indice de conditionnement élevé;
+2. de grandes proportions de variance pour plusieurs coefficients.
+
+Cette combinaison suggère que plusieurs coefficients dépendent fortement de la même direction presque colinéaire.
+
+## Pourquoi faut-il plusieurs grandes proportions sur la même dimension?
+
+Une petite valeur propre signale qu'une direction de l'espace des prédicteurs contient peu d'information indépendante.
+
+Mais pour parler d'un problème de colinéarité impliquant plusieurs coefficients, il est utile de voir si la variance de **plusieurs** estimations se concentre sur cette même dimension.
+
+Supposons qu'une dimension possède
+
+$$
+CI=35
+$$
+
+et que les proportions de variance de $X_2$ et $X_4$ y soient toutes deux très élevées.
+
+Cette configuration suggère que la dépendance représentée par cette dimension rend difficile la séparation des coefficients de $X_2$ et $X_4$.
+
+L'indice de conditionnement localise la dimension problématique; les proportions de variance aident à identifier les coefficients concernés.
+
+## Repères pour les proportions de variance
+
+Une proportion supérieure à environ 0.50 est souvent utilisée comme repère pour attirer l'attention.
+
+Mais, là encore, la valeur isolée n'est pas suffisante.
+
+Ce qui importe est la **configuration** :
+
+- indice de conditionnement élevé;
+- plusieurs proportions de variance élevées sur la même dimension;
+- cohérence avec les VIF, les tolérances et les relations observées entre prédicteurs.
+
+Le diagnostic est donc multivarié et contextuel.
+
+## Exemple de lecture combinée
+
+![Tableau **Structure de colinéarité** de l'onglet Diagnostics > Colinéarité : valeurs propres, indices de conditionnement et proportions de variance de chaque coefficient sur chaque dimension.](images/multreg-chap06-valeurs-propres.png){#fig-valeurs-propres width="85%"}
+
+La @fig-valeurs-propres montre ce même type de tableau tel qu'affiché dans **multreg**. Supposons les résultats suivants :
+
+| Dimension | Valeur propre | Indice de conditionnement | $X_1$ | $X_2$ | $X_3$ |
+|---|---:|---:|---:|---:|---:|
+| 1 | 2.40 | 1.0 | 0.02 | 0.01 | 0.03 |
+| 2 | 0.55 | 2.1 | 0.08 | 0.10 | 0.15 |
+| 3 | 0.05 | 6.9 | 0.90 | 0.89 | 0.82 |
+
+Dans cet exemple, les proportions de variance sont fortes sur la troisième dimension, mais l'indice de conditionnement de 6.9 n'est pas particulièrement élevé. La configuration ne suggère donc pas nécessairement une colinéarité sévère.
+
+Considérons plutôt une dernière valeur propre beaucoup plus petite :
+
+$$
+\lambda_3=0.002.
+$$
+
+Avec
+
+$$
+\lambda_{\max}=2.40,
+$$
+
+on obtient
+
+$$
+CI_3
+=
+\sqrt{\frac{2.40}{0.002}}
+\approx34.6.
+$$
+
+Si plusieurs coefficients présentent en même temps de grandes proportions de variance sur cette dimension, le signal devient beaucoup plus préoccupant.
+
+L'exemple montre pourquoi il ne faut pas lire les proportions de variance sans l'indice de conditionnement correspondant.
+
+## VIF et indice de conditionnement ne répondent pas exactement à la même question
+
+Le VIF de $X_j$ demande :
+
+> Dans quelle mesure $X_j$ peut-il être expliqué par l'ensemble des autres prédicteurs?
+
+L'indice de conditionnement demande plutôt :
+
+> Existe-t-il dans l'espace des prédicteurs une direction présentant très peu de variation indépendante?
+
+Les proportions de variance ajoutent :
+
+> Quels coefficients semblent particulièrement dépendre de cette direction?
+
+Ces diagnostics sont donc complémentaires.
+
+## Colinéarité et nombre de prédicteurs
+
+Avec davantage de prédicteurs, les possibilités de dépendance linéaire augmentent.
+
+Cela ne signifie pas qu'un modèle à dix prédicteurs est nécessairement plus colinéaire qu'un modèle à trois prédicteurs. Tout dépend de la structure des variables.
+
+Mais avec plusieurs prédicteurs, des dépendances peuvent apparaître à travers des combinaisons complexes qui ne sont pas évidentes dans une simple matrice de corrélations.
+
+Cette raison justifie l'utilisation de diagnostics multivariés plutôt que l'examen exclusif des corrélations deux à deux.
+
+## Colinéarité et taille d'échantillon
+
+La colinéarité est une propriété de la structure des prédicteurs, mais ses conséquences pratiques interagissent avec la quantité d'information disponible.
+
+Avec un petit échantillon, les coefficients sont déjà estimés avec moins de précision. Une forte colinéarité peut aggraver considérablement cette incertitude.
+
+Avec un grand échantillon, il peut être possible d'estimer des coefficients avec une précision acceptable malgré des VIF relativement élevés.
+
+Cela ne signifie pas que la colinéarité a disparu. La redondance structurelle reste présente, mais une plus grande quantité de données peut compenser partiellement son effet sur les erreurs-types.
+
+Il est donc incorrect de diagnostiquer la gravité d'une situation à partir du VIF seul sans considérer le contexte de l'analyse.
+
+## Colinéarité et R² élevé
+
+Un motif classique est :
+
+- $R^2$ global élevé;
+- test $F$ global fortement significatif;
+- plusieurs coefficients individuels peu significatifs;
+- VIF élevés.
+
+Cette combinaison est tout à fait plausible.
+
+L'ensemble des prédicteurs contient beaucoup d'information sur $Y$, mais cette information est tellement partagée qu'il est difficile d'attribuer précisément la contribution conditionnelle à chacun.
+
+Ce motif illustre parfaitement la distinction entre **performance du modèle** et **précision des coefficients individuels**.
+
+## Colinéarité et importance relative
+
+Le chapitre précédent a montré que l'importance relative LMG répartit la variance expliquée entre prédicteurs en tenant compte de différents ordres d'entrée.
+
+Cette mesure peut être particulièrement informative lorsque les variables partagent beaucoup de variance.
+
+Un prédicteur peut avoir une faible corrélation semi-partielle parce qu'il apporte peu d'information strictement unique, mais conserver une importance relative substantielle parce qu'il participe fortement à la variance expliquée commune.
+
+La colinéarité ne rend donc pas automatiquement un prédicteur « sans importance ». Elle rend surtout plus difficile l'attribution de l'information commune à des coefficients conditionnels individuels.
+
+## Colinéarité et régression hiérarchique
+
+La régression hiérarchique permet également de visualiser la variance partagée.
+
+Lorsqu'on modifie l'ordre d'entrée de prédicteurs fortement reliés, leurs $\Delta R^2$ peuvent changer considérablement.
+
+Le premier prédicteur peut recevoir une grande part de la variance commune, tandis que le second n'apporte ensuite qu'un petit supplément.
+
+Dans l'ordre inverse, les rôles peuvent se renverser.
+
+Une forte sensibilité des contributions séquentielles à l'ordre est donc cohérente avec une importante variance partagée, même si elle ne constitue pas à elle seule un diagnostic formel de colinéarité.
+
+## Le générateur de multreg comme laboratoire de colinéarité
+
+Le générateur de **multreg** permet de contrôler l'amplitude maximale des relations entre variables indépendantes.
+
+Cette fonctionnalité offre une expérience pédagogique directe.
+
+On peut générer un scénario où les prédicteurs sont relativement peu reliés, ajuster le modèle complet et examiner les diagnostics de colinéarité.
+
+On peut ensuite augmenter l'amplitude des relations entre les $X$ et observer comment évoluent :
+
+- les corrélations entre prédicteurs;
+- les VIF;
+- les tolérances;
+- les indices de conditionnement;
+- les proportions de variance;
+- les erreurs-types et les coefficients;
+- les trajectoires dans la régression hiérarchique.
+
+Les effets directs sur $Y$ peuvent rester comparables alors que la capacité du modèle à les séparer se détériore.
+
+## Effet direct vrai et coefficient instable
+
+Cette expérience est particulièrement instructive avec les données simulées parce que les effets directs vrais sont connus.
+
+Supposons que le générateur fixe
+
+$$
+\beta_1=0.50
+$$
+
+et
+
+$$
+\beta_2=0.50.
+$$
+
+Si $X_1$ et $X_2$ deviennent très fortement reliés, les coefficients estimés pourraient s'écarter sensiblement de ces valeurs dans un échantillon particulier :
+
+$$
+b_1=0.72,\qquad b_2=0.29.
+$$
+
+Dans un autre échantillon, la répartition pourrait être différente.
+
+Cela ne signifie pas que les paramètres générateurs ont changé. Cela montre que l'échantillon contient peu d'information permettant de séparer précisément deux effets directs portés par des prédicteurs fortement redondants.
+
+## Structure vraie et colinéarité observée
+
+Le DAG du générateur peut aider à comprendre pourquoi certains prédicteurs deviennent fortement reliés.
+
+Par exemple,
+
+$$
+X_1\longrightarrow X_2\longrightarrow X_3
+$$
+
+peut produire des associations importantes entre plusieurs variables.
+
+Mais la force exacte de la colinéarité observée dépend également des coefficients structurels, des innovations propres à chaque $X$ et de la réalisation d'échantillon.
+
+Le DAG indique donc le mécanisme générateur, tandis que les diagnostics de colinéarité décrivent les conséquences statistiques de la structure effectivement observée dans l'échantillon.
+
+Ces deux niveaux doivent rester distincts.
+
+## Une forte colinéarité n'est pas automatiquement une erreur de modèle
+
+Dans certains contextes, deux prédicteurs sont fortement corrélés parce qu'ils représentent réellement des dimensions proches du phénomène étudié.
+
+La redondance n'est donc pas nécessairement le résultat d'une mauvaise collecte de données ou d'une erreur analytique.
+
+Le problème dépend de la question.
+
+Si l'objectif est d'estimer séparément leurs effets conditionnels, la forte colinéarité peut être très gênante.
+
+Si l'objectif est surtout prédictif, la situation peut être moins problématique, même si elle peut encore affecter la stabilité des coefficients et la généralisation.
+
+Si les deux variables sont théoriquement indispensables, supprimer arbitrairement l'une d'elles uniquement pour réduire un VIF peut modifier la question scientifique.
+
+## Faut-il supprimer un prédicteur lorsque le VIF est élevé?
+
+Pas automatiquement.
+
+La première question doit être : **pourquoi ces variables sont-elles dans le modèle?**
+
+Si deux variables mesurent essentiellement la même chose et qu'aucune raison théorique ne justifie leur présence simultanée, une simplification peut être raisonnable.
+
+Mais si elles représentent des concepts distincts nécessaires à la question de recherche, supprimer l'une d'elles change l'interprétation des coefficients restants.
+
+De plus, retirer une variable pertinente peut introduire d'autres problèmes, notamment un biais d'omission selon la structure substantielle.
+
+Le diagnostic doit donc conduire à une réflexion sur le modèle, pas à une règle mécanique de suppression.
+
+::: {.callout-warning title="VIF élevé ≠ variable à supprimer automatiquement"}
+Un diagnostic de colinéarité indique une difficulté à séparer les contributions conditionnelles. La réponse appropriée dépend de l'objectif du modèle, de la théorie, de la qualité des mesures et de la nature de la redondance.
+:::
+
+## Que peut-on faire face à une colinéarité importante?
+
+Plusieurs réponses sont possibles selon le contexte.
+
+La première consiste à **ne rien modifier** si les coefficients individuels ne constituent pas l'objectif principal et si leur incertitude est correctement reconnue.
+
+On peut aussi revoir la spécification du modèle pour déterminer si certains prédicteurs sont réellement redondants au niveau conceptuel.
+
+Lorsque plusieurs variables mesurent un même construit, une mesure composite ou une approche de réduction dimensionnelle peut parfois être plus cohérente, mais cette décision doit être substantiellement justifiée.
+
+Dans certains problèmes prédictifs, des méthodes de régularisation peuvent également être utilisées. Elles dépassent toutefois l'objectif de **multreg**, consacré à la compréhension de la régression multiple classique.
+
+Enfin, augmenter la taille de l'échantillon peut améliorer la précision, mais ne supprime pas la redondance structurelle entre les variables.
+
+## Ce qu'il ne faut pas faire
+
+Il faut éviter plusieurs réactions automatiques.
+
+Supprimer la variable ayant le plus grand VIF sans examiner son rôle théorique peut modifier profondément la signification du modèle.
+
+Interpréter un coefficient instable comme une preuve que « la variable n'a aucun effet » confond absence de précision et absence de relation.
+
+Conclure qu'un modèle est inutilisable simplement parce que deux prédicteurs sont fortement corrélés ignore la différence entre interprétation des coefficients et prédiction globale.
+
+Enfin, choisir après coup les variables qui produisent les coefficients les plus favorables risque de transformer le diagnostic en outil de sélection opportuniste.
+
+## Lire le diagnostic Colinéarité dans multreg
+
+Une lecture efficace peut commencer par les VIF et les tolérances.
+
+Repérez les prédicteurs dont une grande partie de la variance est expliquée par les autres variables. Ne vous arrêtez toutefois pas à un seuil.
+
+Examinez ensuite les valeurs propres et les indices de conditionnement. Recherchez les dimensions associées à de petites valeurs propres et à des indices élevés.
+
+Pour ces dimensions, examinez les proportions de variance. Plusieurs proportions élevées sur une même dimension à indice élevé constituent un signal plus convaincant d'une dépendance affectant plusieurs coefficients.
+
+Enfin, retournez aux résultats du modèle : erreurs-types, signes, grandeur des coefficients et évolution dans la régression hiérarchique. Le diagnostic prend son sens lorsqu'il aide à comprendre le comportement réel des estimations.
+
+## Une démarche intégrée
+
+On peut organiser l'interprétation autour de quatre questions.
+
+### Les prédicteurs sont-ils redondants?
+
+Examinez les relations entre variables, les VIF et les tolérances.
+
+### Existe-t-il une dimension presque dépendante?
+
+Examinez les petites valeurs propres et les indices de conditionnement élevés.
+
+### Quels coefficients sont concernés?
+
+Examinez les proportions de variance associées aux dimensions problématiques.
+
+### Cette redondance affecte-t-elle l'interprétation?
+
+Regardez les erreurs-types, les changements de signe, la stabilité des coefficients et les résultats hiérarchiques.
+
+Cette dernière question est essentielle. Un diagnostic n'est utile que s'il éclaire les conséquences de la structure des données.
+
+## Une activité dans multreg
+
+Commencez par générer un jeu de données avec plusieurs prédicteurs et une amplitude relativement faible des relations entre variables indépendantes.
+
+Ajustez le modèle complet, puis ouvrez **Diagnostics > Colinéarité**.
+
+Notez :
+
+- les VIF;
+- les tolérances;
+- les indices de conditionnement les plus élevés;
+- les principales proportions de variance.
+
+Examinez également les coefficients du modèle complet.
+
+Générez ensuite un scénario avec une amplitude plus élevée des relations entre prédicteurs et répétez l'analyse.
+
+Comparez les deux situations.
+
+Les VIF augmentent-ils? Les tolérances diminuent-elles? De plus petits axes propres apparaissent-ils? Certains indices de conditionnement deviennent-ils élevés? Plusieurs coefficients chargent-ils leur variance sur les mêmes dimensions? Les erreurs-types ou les coefficients semblent-ils plus instables?
+
+L'objectif est de relier les diagnostics à leurs conséquences plutôt que de simplement mémoriser des seuils.
+
+## Une activité avec la régression hiérarchique
+
+Dans un scénario présentant une forte colinéarité, retournez à la régression hiérarchique.
+
+Choisissez deux prédicteurs fortement reliés et faites entrer d'abord $X_1$, puis $X_2$.
+
+Notez leurs contributions séquentielles et les coefficients.
+
+Inversez ensuite l'ordre.
+
+Si la variance partagée est importante, la répartition des $\Delta R^2$ devrait changer.
+
+Examinez aussi le graphique d'évolution des coefficients. Les trajectoires sont-elles plus sensibles à l'entrée des variables que dans un scénario faiblement colinéaire?
+
+Cette comparaison relie directement les chapitres sur la contribution, la hiérarchie et la colinéarité.
+
+## Une activité avec la structure simulée
+
+Avec les données simulées, consultez **Données > Statistiques descriptives > Structure**.
+
+Identifiez les prédicteurs reliés par des coefficients structurels importants et comparez cette information aux diagnostics de colinéarité.
+
+Le prédicteur ayant le VIF le plus élevé correspond-il nécessairement à celui qui possède la plus forte relation structurelle avec un seul autre $X$?
+
+Pas nécessairement. Le VIF tient compte de la capacité de **l'ensemble des autres prédicteurs** à expliquer la variable.
+
+Cette activité permet de comprendre pourquoi la colinéarité est une propriété multivariée et non simplement une collection de fortes corrélations bivariées.
+
+## Colinéarité et données réelles
+
+Avec des données importées, on ne dispose plus du DAG générateur.
+
+Le diagnostic doit alors être interprété à partir des relations observées, du contenu des variables et de la théorie.
+
+Une forte redondance peut provenir de mesures très proches, d'une construction mathématique entre variables, d'un plan d'échantillonnage particulier ou de relations réelles entre les phénomènes mesurés.
+
+Le diagnostic statistique peut montrer **où** la séparation des coefficients devient difficile. Il ne révèle pas automatiquement **pourquoi** les variables sont reliées.
+
+Cette distinction rejoint un principe général du manuel : les statistiques décrivent la structure observée, tandis que l'interprétation substantielle exige des connaissances sur le processus qui a produit les données.
+
+## Colinéarité et postulats de la régression
+
+La colinéarité est souvent présentée dans une liste de « postulats » de la régression, mais son statut mérite une nuance.
+
+La normalité des résidus, l'homoscédasticité et la forme fonctionnelle concernent directement le comportement du modèle d'erreur ou la spécification de la relation entre prédicteurs et réponse.
+
+La colinéarité concerne plutôt la quantité d'information indépendante disponible dans les prédicteurs pour estimer leurs coefficients séparément.
+
+Une forte colinéarité ne signifie donc pas exactement la même chose qu'une forte hétéroscédasticité ou une relation non linéaire.
+
+Elle constitue avant tout un problème de **précision, identifiabilité et interprétation des paramètres**.
+
+## De la colinéarité aux autres diagnostics
+
+Une fois la structure entre prédicteurs examinée, il reste à vérifier comment le modèle se comporte relativement à ses hypothèses sur la relation entre valeurs prédites, résidus et observations.
+
+Le chapitre suivant sera consacré aux **postulats du modèle**.
+
+Dans **multreg**, trois dimensions principales seront examinées :
+
+- la normalité des résidus, avec le test de Shapiro-Wilk et le QQ plot;
+- l'homoscédasticité, avec le test de Breusch-Pagan et le graphique des résidus en fonction des valeurs prédites;
+- la linéarité et la spécification, avec le test RESET de Ramsey et une courbe LOESS.
+
+Comme pour la colinéarité, aucun diagnostic ne devra être interprété isolément. Les tests formels et les graphiques répondent à des questions complémentaires, et la taille de l'échantillon influence fortement la manière dont les écarts doivent être jugés.
+
+::: {.callout-warning title="Pièges classiques"}
+- Traiter un VIF de 5,1 comme catastrophique et un VIF de 4,9 comme rassurant, alors que les seuils usuels sont des repères heuristiques, non des frontières formelles.
+- Examiner uniquement les corrélations bivariées et conclure à l'absence de colinéarité, alors qu'un prédicteur peut être fortement redondant avec une **combinaison** de plusieurs autres variables sans être extrêmement corrélé avec aucune d'elles individuellement.
+- Interpréter un indice de conditionnement élevé isolément, sans vérifier si plusieurs coefficients présentent effectivement de grandes proportions de variance sur cette même dimension.
+- Supprimer automatiquement la variable ayant le plus grand VIF sans examiner son rôle théorique dans le modèle.
+- Confondre un coefficient individuel imprécis (forte erreur-type due à la colinéarité) avec la preuve que la variable correspondante n'a aucun effet.
+:::
+
+## À retenir
+
+La colinéarité apparaît lorsque les prédicteurs contiennent une information linéaire fortement redondante. Dans le cas extrême de colinéarité parfaite, certains coefficients ne peuvent pas être estimés séparément.
+
+Lorsque la colinéarité est forte mais imparfaite, la régression peut toujours être ajustée, mais les erreurs-types des coefficients peuvent augmenter et les estimations individuelles devenir instables. Un modèle peut malgré tout conserver un $R^2$ élevé et une bonne capacité de prédiction.
+
+Le VIF mesure le gonflement de la variance d'un coefficient attribuable à la possibilité de prédire son $X$ à partir des autres prédicteurs :
+
+$$
+VIF_j=\frac{1}{1-R_j^2}.
+$$
+
+La tolérance est son inverse :
+
+$$
+Tol_j=1-R_j^2=\frac{1}{VIF_j}.
+$$
+
+Les valeurs propres et les indices de conditionnement examinent la structure globale des dépendances entre prédicteurs. Une petite valeur propre produit un indice de conditionnement élevé. Les proportions de variance permettent ensuite d'identifier les coefficients dont l'incertitude est concentrée sur une même dimension problématique.
+
+Les seuils usuels de VIF, de tolérance ou d'indice de conditionnement sont des repères heuristiques et non des frontières absolues.
+
+Une forte colinéarité ne signifie pas automatiquement qu'une variable doit être supprimée. La réponse dépend de la question de recherche, du rôle théorique des prédicteurs et de l'objectif explicatif ou prédictif du modèle.
+
+Enfin, les données simulées de **multreg** permettent d'observer directement comment l'augmentation des relations entre prédicteurs affecte les diagnostics et la stabilité des coefficients tout en conservant une structure génératrice connue. Cette expérience prépare l'étude des **postulats de la régression**, qui portera maintenant sur le comportement des résidus et la spécification du modèle.
+
+## Erreurs fréquentes
+
+| Erreur fréquente | Pourquoi c'est trompeur | Ce qu'il faut faire à la place |
+|---|---|---|
+| Appliquer rigidement le seuil VIF > 5 (ou > 10) comme un test formel | Ces valeurs sont des repères heuristiques; l'importance pratique dépend de l'objectif, de la taille d'échantillon et de la force des effets | Traiter le VIF comme un indicateur continu de redondance, à interpréter dans son contexte |
+| Se fier uniquement aux corrélations bivariées pour détecter la colinéarité | Un prédicteur peut être redondant avec une combinaison de plusieurs autres variables sans être fortement corrélé avec aucune d'elles prise seule | Examiner le VIF (ou les indices de conditionnement et proportions de variance), qui tiennent compte de tous les autres prédicteurs simultanément |
+| Interpréter un indice de conditionnement élevé sans regarder les proportions de variance | Un indice élevé localise une dimension presque dépendante, mais ne dit pas quels coefficients sont concernés | Vérifier si plusieurs proportions de variance élevées se concentrent sur la même dimension avant de conclure |
+| Supprimer automatiquement la variable au VIF le plus élevé | Cela peut retirer une variable théoriquement essentielle et modifier la question scientifique posée par le modèle | Se demander d'abord pourquoi les deux variables sont dans le modèle, avant toute décision de simplification |
+| Conclure qu'une variable « n'a aucun effet » à partir d'un coefficient à erreur-type élevée | La colinéarité gonfle la variance d'échantillonnage, pas nécessairement l'ampleur réelle de l'effet | Distinguer précision de l'estimation (affectée par la colinéarité) et existence de la relation (non déterminée par la seule imprécision) |
+
+## Quiz
+
+::: {.callout-note title="Question 1 — numérique"}
+Pour un prédicteur $X_j$, la régression auxiliaire sur les autres prédicteurs donne $R_j^2 = 0{,}75$. Calculez le VIF et la tolérance de $X_j$.
+
+::: {.callout-tip title="Réponse" collapse="true"}
+$VIF_j = \dfrac{1}{1-0{,}75} = \dfrac{1}{0{,}25} = 4$. Tolérance $= 1 - 0{,}75 = 0{,}25$ (soit $1/VIF_j$).
+:::
+:::
+
+::: {.callout-note title="Question 2 — vrai ou faux"}
+Une forte colinéarité entre deux prédicteurs introduit généralement un biais systématique dans leurs coefficients de moindres carrés.
+
+::: {.callout-tip title="Réponse" collapse="true"}
+**Faux.** Sous un modèle correctement spécifié, la colinéarité n'introduit pas de biais systématique dans les coefficients — elle augmente surtout leur **variance d'échantillonnage**, les rendant moins précis et plus sensibles aux particularités de l'échantillon.
+:::
+:::
+
+::: {.callout-note title="Question 3 — diagnostic de scénario"}
+Un modèle à cinq prédicteurs affiche un $R^2$ de 0,78 avec un test $F$ global hautement significatif, mais trois des cinq coefficients individuels ne sont pas statistiquement significatifs et présentent des VIF supérieurs à 8. Un analyste conclut que « le modèle est mauvais puisque la plupart des prédicteurs ne sont pas significatifs ». Que peut-on dire de cette conclusion?
+
+::: {.callout-tip title="Réponse" collapse="true"}
+La conclusion confond deux choses distinctes : la performance globale du modèle et la précision des coefficients individuels. Un $R^2$ élevé avec un test global significatif indique que l'ensemble des prédicteurs explique bien $Y$ collectivement. Des VIF élevés accompagnés de coefficients individuels non significatifs sont un motif classique de colinéarité : les prédicteurs partagent tellement d'information qu'il devient difficile d'attribuer précisément la contribution conditionnelle à chacun. Le modèle n'est donc pas nécessairement « mauvais » — c'est l'interprétation des coefficients individuels qui doit être faite avec prudence, pas le rejet du modèle dans son ensemble.
+:::
+:::

@@ -1,0 +1,421 @@
+# Comprendre la régression linéaire multiple
+
+La régression linéaire multiple constitue l'un des outils les plus importants de l'analyse statistique appliquée. Elle permet d'étudier simultanément la relation entre une variable dépendante quantitative et plusieurs prédicteurs. Son intérêt ne tient toutefois pas uniquement au fait qu'elle accepte plusieurs variables indépendantes. Sa véritable richesse apparaît lorsqu'on cherche à comprendre **ce que représente la contribution d'un prédicteur en présence des autres**.
+
+Dans une régression simple, on étudie une relation entre deux variables. Dans une régression multiple, chaque coefficient est interprété à l'intérieur d'un système de relations où les prédicteurs peuvent être corrélés, partager une partie de l'information associée à la variable dépendante et modifier mutuellement leurs coefficients. C'est pourquoi l'interprétation d'une régression multiple exige davantage qu'une lecture des valeurs $p$ ou du $R^2$.
+
+Ce chapitre pose les fondements nécessaires pour utiliser correctement l'application **multreg** et pour interpréter les résultats qu'elle produit.
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous devriez être en mesure de :
+
+- distinguer une association marginale (brute) d'une association conditionnelle;
+- interpréter les coefficients non standardisés et standardisés d'un modèle multiple;
+- expliquer la différence entre corrélation partielle et corrélation semi-partielle;
+- décrire ce que mesurent le $R^2$, le $R^2$ ajusté et le test $F$ global, et ce qu'ils ne mesurent pas;
+- expliquer pourquoi un changement de coefficient entre modèles emboîtés ne révèle pas à lui seul une structure causale.
+:::
+
+## De la régression simple à la régression multiple
+
+Dans une régression linéaire simple, le modèle s'écrit
+
+$$
+Y = \beta_0 + \beta_1 X + \varepsilon.
+$$
+
+La quantité $\beta_1$ représente alors la variation moyenne attendue de $Y$ lorsque $X$ augmente d'une unité. Avec un seul prédicteur, cette interprétation est relativement directe : la relation estimée entre $X$ et $Y$ est la seule relation explicative présente dans le modèle.
+
+Dans une régression multiple, le modèle devient
+
+$$
+Y = \beta_0 + \beta_1X_1 + \beta_2X_2 + \cdots + \beta_pX_p + \varepsilon.
+$$
+
+Le rôle de chaque coefficient change alors profondément. Le coefficient $\beta_j$ ne représente plus simplement la relation entre $X_j$ et $Y$. Il représente la variation attendue de $Y$ associée à $X_j$ **lorsque les autres prédicteurs du modèle sont maintenus constants**.
+
+Cette idée est souvent appelée **contrôle statistique**. Elle constitue le cœur de la régression multiple.
+
+Supposons par exemple qu'on cherche à expliquer une note d'examen à partir du nombre d'heures d'étude et du niveau de préparation antérieure. Si les étudiants mieux préparés ont également tendance à étudier davantage, les deux prédicteurs seront corrélés. La relation brute entre les heures d'étude et la note reflétera alors à la fois l'effet associé aux heures d'étude et une partie de l'information liée à la préparation antérieure. La régression multiple tente de séparer ces contributions.
+
+::: {.callout-important title="Idée centrale"}
+Un coefficient de régression multiple est une **association conditionnelle**. Il répond à la question : quelle variation de $Y$ est associée à $X_j$ parmi des observations qui sont comparables sur les autres prédicteurs inclus dans le modèle?
+:::
+
+## L'équation du modèle
+
+Pour une observation $i$, on peut écrire
+
+$$
+Y_i = \beta_0 + \beta_1X_{i1} + \beta_2X_{i2} + \cdots + \beta_pX_{ip} + \varepsilon_i.
+$$
+
+Les différents éléments ont des rôles distincts.
+
+$\beta_0$ est l'ordonnée à l'origine. Elle représente la valeur attendue de $Y$ lorsque tous les prédicteurs valent zéro. Son interprétation dépend donc fortement du sens de zéro pour les variables étudiées.
+
+Chaque $\beta_j$ représente un effet partiel ou conditionnel. Il indique de combien la valeur moyenne prédite de $Y$ varie lorsque $X_j$ augmente d'une unité, les autres prédicteurs étant maintenus constants.
+
+Le terme $\varepsilon_i$ représente la partie de $Y_i$ que le modèle n'explique pas. Il regroupe les facteurs non observés, les erreurs de mesure, les variations individuelles non modélisées et toute autre source de variation absente de l'équation.
+
+La valeur prédite pour une observation est
+
+$$
+\hat{Y}_i =
+\hat{\beta}_0 +
+\hat{\beta}_1X_{i1} +
+\hat{\beta}_2X_{i2} +
+\cdots +
+\hat{\beta}_pX_{ip}.
+$$
+
+Le résidu associé à cette observation est
+
+$$
+e_i = Y_i - \hat{Y}_i.
+$$
+
+Les diagnostics étudiés plus loin dans le manuel portent en grande partie sur la structure de ces résidus.
+
+## Ce que signifie « maintenir les autres variables constantes »
+
+L'expression « toutes choses égales par ailleurs » ou « en maintenant les autres variables constantes » peut sembler abstraite. Elle devient plus claire si l'on pense la régression multiple comme une comparaison entre observations qui se ressemblent sur les autres prédicteurs.
+
+Supposons un modèle contenant $X_1$, $X_2$ et $X_3$. Le coefficient de $X_1$ décrit la relation entre $X_1$ et $Y$ après avoir tenu compte des différences associées à $X_2$ et $X_3$. Autrement dit, on cherche à isoler la partie de $X_1$ qui n'est pas prévisible à partir de $X_2$ et $X_3$, puis à étudier la relation entre cette partie unique et $Y$.
+
+Cette perspective permet de comprendre pourquoi un coefficient peut changer lorsqu'une nouvelle variable entre dans le modèle. Le coefficient n'a pas « changé de nature » : c'est la question statistique posée au coefficient qui a changé, parce que la définition de ce qui doit être maintenu constant n'est plus la même.
+
+## Relation brute et relation conditionnelle
+
+La corrélation entre $X_j$ et $Y$ décrit une relation brute. Elle ne tient compte d'aucun autre prédicteur. Le coefficient de régression multiple décrit au contraire une relation conditionnelle.
+
+Ces deux relations peuvent être proches lorsque les prédicteurs sont peu corrélés entre eux. Elles peuvent être très différentes lorsque les prédicteurs partagent beaucoup de variance.
+
+On peut même observer des situations dans lesquelles la corrélation entre $X_j$ et $Y$ est positive alors que le coefficient de $X_j$ dans un modèle multiple devient faible, nul ou négatif. Ce type de changement n'est pas nécessairement une erreur. Il peut refléter le fait que la relation brute était en partie attribuable à d'autres prédicteurs.
+
+Dans **multreg**, cette distinction devient visible lorsqu'on compare les relations descriptives entre variables dans l'onglet **Données** avec les coefficients obtenus dans **Analyse**.
+
+## Une lecture géométrique intuitive
+
+La régression multiple peut également être comprise comme une projection. Le modèle cherche la combinaison linéaire des prédicteurs qui approche le mieux $Y$ au sens des moindres carrés.
+
+Avec un seul prédicteur, on ajuste une droite. Avec deux prédicteurs, on peut imaginer un plan dans un espace tridimensionnel. Avec davantage de prédicteurs, la géométrie devient impossible à visualiser directement, mais le principe reste le même : le modèle cherche un hyperplan qui minimise la somme des carrés des résidus.
+
+![Régression simple (une droite dans le plan $X, Y$) et régression multiple à deux prédicteurs (un plan dans l'espace $X_1, X_2, Y$). Avec davantage de prédicteurs, le principe est le même, mais la géométrie n'est plus visualisable directement.](images/multreg-chap01-geometrie.png){#fig-geometrie width="90%"}
+
+La @fig-geometrie illustre ce passage : à gauche, une droite résume la relation entre $X$ et $Y$; à droite, un plan résume simultanément la relation entre $Y$ et deux prédicteurs.
+
+Mathématiquement, les coefficients de moindres carrés ordinaires minimisent
+
+$$
+\sum_{i=1}^{n}
+\left(
+Y_i - \hat{Y}_i
+\right)^2.
+$$
+
+Cette formulation est importante parce qu'elle montre que les coefficients sont estimés **simultanément**. Le coefficient d'un prédicteur dépend donc de la présence des autres variables dans la matrice de prédicteurs.
+
+## La variance expliquée
+
+L'une des mesures les plus utilisées en régression est le coefficient de détermination $R^2$ :
+
+$$
+R^2 =
+1 -
+\frac{\sum (Y_i-\hat{Y}_i)^2}
+{\sum (Y_i-\bar{Y})^2}.
+$$
+
+Le $R^2$ représente la proportion de la variance observée de $Y$ qui est expliquée par le modèle.
+
+Une valeur de $R^2 = 0{,}60$ signifie que 60 % de la variance observée de $Y$ est associée à la combinaison des prédicteurs du modèle, tandis que 40 % demeure dans les résidus.
+
+Il faut toutefois éviter deux erreurs fréquentes. D'abord, un $R^2$ élevé ne signifie pas que tous les prédicteurs sont utiles individuellement. Plusieurs variables peuvent expliquer la même portion de variance. Ensuite, un $R^2$ élevé ne prouve pas que le modèle est causalement correct.
+
+Le $R^2$ augmente ou reste identique chaque fois qu'un prédicteur est ajouté. Pour tenir compte de cette propriété, on utilise souvent le $R^2$ ajusté :
+
+$$
+R^2_{\text{ajusté}}
+=
+1 -
+\left(1-R^2\right)
+\frac{n-1}{n-p-1}.
+$$
+
+Le $R^2$ ajusté pénalise l'ajout de prédicteurs qui améliorent peu le modèle. Il est donc particulièrement utile lorsqu'on compare des modèles de tailles différentes.
+
+::: {.callout-tip title="Dans multreg"}
+Le tableau du **Modèle complet** affiche simultanément le $R^2$ et le $R^2$ ajusté. La régression hiérarchique permet ensuite de suivre leur évolution lorsque les prédicteurs sont ajoutés successivement.
+:::
+
+## Le test global du modèle
+
+Le test $F$ global évalue si le modèle contenant les prédicteurs explique davantage de variance qu'un modèle ne contenant qu'une constante.
+
+L'hypothèse nulle est
+
+$$
+H_0 :
+\beta_1 =
+\beta_2 =
+\cdots =
+\beta_p = 0.
+$$
+
+L'hypothèse alternative affirme qu'au moins un coefficient est différent de zéro.
+
+La statistique $F$ peut être écrite sous la forme
+
+$$
+F =
+\frac{SSR/p}
+{SSE/(n-p-1)},
+$$
+
+où $SSR$ représente la somme des carrés expliquée par la régression et $SSE$ la somme des carrés résiduelle.
+
+Un test global significatif indique que l'ensemble des prédicteurs améliore l'explication de $Y$ par rapport au modèle nul. Il ne dit toutefois pas quels prédicteurs contribuent individuellement ni comment la variance expliquée est répartie entre eux.
+
+## Les tests individuels des coefficients
+
+Chaque coefficient estimé est généralement accompagné d'une erreur-type, d'une statistique $t$ et d'une valeur $p$.
+
+Pour le prédicteur $X_j$,
+
+$$
+t_j =
+\frac{\hat{\beta}_j}
+{SE(\hat{\beta}_j)}.
+$$
+
+Le test individuel porte sur
+
+$$
+H_0 : \beta_j = 0.
+$$
+
+Un coefficient statistiquement significatif indique qu'une association conditionnelle entre $X_j$ et $Y$ demeure détectable après contrôle des autres prédicteurs.
+
+Mais une valeur $p$ ne mesure ni l'importance pratique ni l'importance relative du prédicteur. Un petit effet peut devenir statistiquement significatif dans un grand échantillon, tandis qu'un effet substantiel peut être estimé avec une grande incertitude lorsque l'échantillon est petit ou lorsque les prédicteurs sont fortement collinéaires.
+
+## Coefficients non standardisés et standardisés
+
+Le coefficient non standardisé $\hat{\beta}_j$ conserve les unités originales des variables. Il est généralement le coefficient le plus directement interprétable.
+
+Si $\hat{\beta}_j = 2{,}5$, cela signifie qu'une augmentation d'une unité de $X_j$ est associée à une augmentation moyenne de 2,5 unités de $Y$, à valeurs constantes des autres prédicteurs.
+
+Lorsque les prédicteurs utilisent des unités très différentes, on peut aussi examiner les coefficients standardisés. Ces coefficients expriment les relations en unités d'écart-type.
+
+Un coefficient standardisé de 0,40 signifie qu'une augmentation d'un écart-type du prédicteur est associée à une augmentation de 0,40 écart-type de $Y$, les autres prédicteurs étant maintenus constants.
+
+Les coefficients standardisés facilitent certaines comparaisons, mais ils ne constituent pas automatiquement une mesure parfaite de l'importance d'un prédicteur. Ils restent sensibles aux relations entre les prédicteurs.
+
+## Variance unique et variance partagée
+
+Lorsque les prédicteurs sont corrélés, une partie de la variance de $Y$ peut être associée à plusieurs d'entre eux simultanément.
+
+On peut conceptuellement distinguer :
+
+- la variance expliquée uniquement par un prédicteur;
+- la variance expliquée uniquement par un autre;
+- la variance qu'ils expliquent en commun;
+- la variance de $Y$ qui demeure inexpliquée.
+
+Cette distinction est essentielle. Deux prédicteurs peuvent avoir de fortes corrélations avec $Y$, mais leurs coefficients dans le modèle multiple peuvent être modestes s'ils transportent une information largement redondante.
+
+C'est également ce qui explique pourquoi l'ordre d'entrée des prédicteurs dans une régression hiérarchique peut modifier le gain de $R^2$ attribué à chaque étape.
+
+## Corrélation partielle
+
+La corrélation partielle entre $X_j$ et $Y$ mesure leur relation après avoir retiré des deux variables la variance linéaire associée aux autres prédicteurs.
+
+Conceptuellement, on peut procéder en trois étapes :
+
+1. prédire $Y$ à partir des autres prédicteurs et conserver les résidus;
+2. prédire $X_j$ à partir des autres prédicteurs et conserver les résidus;
+3. calculer la corrélation entre ces deux ensembles de résidus.
+
+La corrélation obtenue décrit la relation entre les composantes de $X_j$ et de $Y$ qui sont toutes deux indépendantes linéairement des autres prédicteurs.
+
+Dans **multreg**, cette information apparaît sous la colonne **Corr. Partielle** du tableau du modèle complet.
+
+## Corrélation semi-partielle
+
+La corrélation semi-partielle, parfois appelée corrélation de partie, retire la variance associée aux autres prédicteurs de $X_j$, mais pas de $Y$.
+
+On corrèle donc $Y$ avec la partie de $X_j$ qui ne peut pas être expliquée par les autres prédicteurs.
+
+Cette mesure possède une propriété particulièrement utile :
+
+$$
+r^2_{\text{semi-partiel}}
+$$
+
+correspond à la proportion de variance totale de $Y$ expliquée de façon unique par le prédicteur, compte tenu des autres variables du modèle.
+
+La corrélation partielle répond donc à une question sur la relation entre deux composantes résiduelles, tandis que la corrélation semi-partielle renseigne directement sur la contribution unique du prédicteur à la variance totale de $Y$.
+
+## Importance relative
+
+Lorsque les prédicteurs sont corrélés, il n'existe pas toujours une manière unique d'attribuer la variance expliquée à chacun d'eux. La variance partagée pose un problème d'allocation.
+
+L'application **multreg** utilise une mesure d'importance relative fondée sur la méthode LMG. Cette approche examine les contributions d'un prédicteur à travers les différents ordres possibles d'entrée dans le modèle et en calcule une moyenne.
+
+L'objectif est de répartir le $R^2$ total entre les prédicteurs d'une manière moins dépendante d'un ordre d'entrée particulier.
+
+Cette mesure est utile pour comparer les contributions relatives, mais elle ne doit pas être confondue avec un effet causal. Un prédicteur peut recevoir une part importante du $R^2$ parce qu'il est fortement associé à $Y$ ou parce qu'il représente efficacement une information partagée avec d'autres variables.
+
+## Prédire, expliquer et inférer
+
+Une régression multiple peut poursuivre plusieurs objectifs, et ces objectifs ne doivent pas être confondus.
+
+Dans une perspective de **prédiction**, on cherche avant tout à produire des valeurs de $\hat{Y}$ aussi précises que possible pour de nouvelles observations. Un prédicteur peut être utile même si son coefficient n'a pas une interprétation substantielle forte.
+
+Dans une perspective **explicative**, on cherche à comprendre comment les prédicteurs sont associés à $Y$ et comment leurs contributions se modifient lorsqu'on contrôle d'autres variables.
+
+Dans une perspective **causale**, la question devient beaucoup plus exigeante. On cherche alors à déterminer ce qui arriverait à $Y$ si l'on intervenait sur $X_j$. Une régression multiple ne fournit pas automatiquement cette information.
+
+## Pourquoi la régression multiple ne révèle pas une structure causale
+
+Supposons qu'un coefficient de $X_1$ diminue fortement lorsque $X_2$ est ajouté au modèle. Plusieurs mécanismes peuvent produire ce résultat.
+
+$X_2$ pourrait être une variable intermédiaire dans un chemin allant de $X_1$ vers $Y$. Il pourrait aussi s'agir d'un facteur commun associé à la fois à $X_1$ et à $Y$. Les deux variables pourraient partager une cause commune non observée. Elles pourraient également être simplement corrélées sans qu'une structure causale directe ne les relie.
+
+Le changement du coefficient montre donc que les prédicteurs partagent de l'information pertinente pour $Y$, mais il ne révèle pas à lui seul **pourquoi**.
+
+Cette distinction est importante dans l'application. Le générateur de données connaît la structure entre les variables indépendantes parce que cette structure a été définie avant la simulation. En revanche, lorsqu'on analyse des données importées, la régression ne peut pas reconstruire automatiquement cette structure.
+
+::: {.callout-warning title="Association n'est pas causalité"}
+L'expression « contrôler pour les autres variables » est une description statistique du modèle. Elle ne signifie pas nécessairement qu'on a éliminé tous les biais de confusion ni qu'un coefficient représente un effet causal.
+:::
+
+## Le rôle particulier de la simulation dans multreg
+
+La simulation rend visibles plusieurs idées qui sont difficiles à observer avec des données réelles.
+
+Dans l'application, les prédicteurs peuvent être générés selon une structure dirigée. Certaines variables dépendent de prédicteurs antérieurs, puis toutes peuvent exercer un effet direct sur $Y$.
+
+Pour un prédicteur donné, on peut alors distinguer :
+
+$$
+\text{Effet total}
+=
+\text{Effet direct}
++
+\text{Effet indirect}.
+$$
+
+L'effet direct correspond au coefficient reliant directement le prédicteur à $Y$. L'effet indirect correspond aux chemins qui passent par un ou plusieurs autres prédicteurs avant d'atteindre $Y$.
+
+Cette décomposition est connue parce qu'elle appartient au **modèle générateur**. Elle n'est pas déduite simplement de la régression multiple.
+
+Cela fournit une occasion pédagogique importante : comparer les paramètres vrais définis par la simulation aux coefficients estimés dans l'échantillon.
+
+## Pourquoi un coefficient du modèle complet ressemble à un effet direct
+
+Dans le générateur de **multreg**, la variable dépendante est construite à partir des prédicteurs qui apparaissent tous dans le modèle complet :
+
+$$
+Y =
+\beta_1X_1 +
+\beta_2X_2 +
+\cdots +
+\beta_pX_p +
+\varepsilon.
+$$
+
+Lorsque le modèle complet contient tous ces prédicteurs et que les hypothèses du générateur sont respectées, les coefficients des moindres carrés ordinaires cherchent donc à estimer les effets directs $\beta_j$ utilisés pour générer $Y$.
+
+Cette propriété est précisément ce qui rend la simulation instructive. Un prédicteur peut avoir un effet total important à travers la structure des autres $X$, tandis que son coefficient dans le modèle complet correspond principalement à son effet direct conditionnel.
+
+L'écart entre effet total et coefficient du modèle complet n'est donc pas une contradiction. Les deux quantités répondent à des questions différentes.
+
+## Pourquoi l'ordre d'entrée peut être instructif sans être causal
+
+La régression hiérarchique permet d'ajouter les prédicteurs selon un ordre choisi. À chaque étape, on peut observer le $R^2$, le gain $\Delta R^2$ et l'évolution des coefficients.
+
+Cette démarche est utile lorsqu'un ordre est justifié théoriquement. Par exemple, on peut vouloir entrer d'abord des variables de contrôle, puis ajouter un ensemble de prédicteurs d'intérêt.
+
+Cependant, l'ordre d'entrée ne définit pas une structure causale entre les prédicteurs. Le fait que $X_1$ soit introduit avant $X_2$ ne signifie pas que $X_1$ cause $X_2$.
+
+L'application montre donc deux objets différents :
+
+- la **structure génératrice vraie** des données simulées, affichée dans **Données > Statistiques descriptives > Structure**;
+- l'**ordre analytique choisi** pour la régression hiérarchique, défini dans **Analyse**.
+
+Les confondre conduirait à une interprétation causale injustifiée.
+
+## Une première stratégie d'interprétation
+
+Devant un modèle de régression multiple, il est utile de ne pas commencer immédiatement par les valeurs $p$.
+
+Une lecture plus structurée consiste à examiner d'abord la cohérence générale des données et du modèle, puis le $R^2$ et le test global, ensuite les coefficients non standardisés, les coefficients standardisés et les mesures de contribution, et enfin les diagnostics.
+
+Dans une analyse hiérarchique, il faut également observer les changements de $R^2$ et les changements des coefficients à mesure que de nouvelles variables sont ajoutées.
+
+Cette démarche évite de transformer la régression en une simple chasse aux coefficients significatifs.
+
+## Dans l'application multreg
+
+Pour mettre en pratique les idées de ce chapitre, générez un jeu de données avec plusieurs prédicteurs corrélés. Examinez d'abord la matrice de relations dans **Données**, puis consultez la structure génératrice et les effets vrais.
+
+Passez ensuite au **Modèle complet** et comparez les coefficients estimés aux effets directs définis lors de la simulation. Observez également les coefficients standardisés, les corrélations partielles et semi-partielles ainsi que l'importance relative.
+
+Enfin, modifiez l'ordre des prédicteurs dans la **Régression hiérarchique**. Surveillez l'évolution du $R^2$, du $\Delta R^2$ et des coefficients.
+
+L'objectif n'est pas de trouver un ordre « correct » par essais successifs. Il s'agit plutôt de comprendre comment le partage de variance entre prédicteurs modifie les résultats conditionnels.
+
+::: {.callout-warning title="Pièges classiques"}
+- Confondre un $R^2$ élevé avec la preuve que **tous** les prédicteurs sont individuellement utiles.
+- Interpréter une valeur $p$ non significative comme l'absence de toute relation dans la population, plutôt que comme une absence de détection dans cet échantillon.
+- Traiter le coefficient standardisé comme une mesure universelle et définitive de l'importance d'un prédicteur.
+- Conclure à une structure causale à partir d'un changement de coefficient entre deux modèles emboîtés.
+- Confondre l'ordre d'entrée choisi pour une régression hiérarchique avec la structure génératrice réelle des prédicteurs.
+:::
+
+## À retenir
+
+La régression multiple ne consiste pas simplement à mettre plusieurs prédicteurs dans une même équation. Elle transforme la signification des relations étudiées.
+
+Le coefficient d'un prédicteur est conditionnel aux autres variables du modèle. Les prédicteurs peuvent partager une partie importante de la variance expliquée. Le $R^2$ décrit la performance globale du modèle, mais pas la contribution unique de chaque prédicteur. Les coefficients standardisés, les corrélations partielles, les corrélations semi-partielles et les mesures d'importance relative répondent à des questions complémentaires.
+
+Enfin, un changement de coefficient lorsque d'autres variables entrent dans le modèle constitue une information statistique importante, mais il ne révèle pas automatiquement une structure causale. La théorie demeure indispensable pour passer de l'association à l'explication.
+
+## Erreurs fréquentes
+
+| Erreur fréquente | Pourquoi c'est trompeur | Ce qu'il faut faire à la place |
+|---|---|---|
+| Interpréter $\hat\beta_j$ comme la relation brute entre $X_j$ et $Y$ | $\hat\beta_j$ est une association conditionnelle, calculée à valeurs constantes des autres prédicteurs | Comparer explicitement la corrélation brute et le coefficient conditionnel avant de conclure |
+| Juger l'importance d'un prédicteur uniquement à partir de sa valeur $p$ | La valeur $p$ dépend de la taille d'échantillon et de la colinéarité, pas seulement de l'ampleur de l'effet | Examiner conjointement le coefficient, son erreur-type et une mesure de contribution (Beta, corrélation semi-partielle, importance relative) |
+| Croire qu'un $R^2$ élevé signifie que chaque prédicteur contribue de façon importante | Le $R^2$ décrit la performance globale; la variance peut être concentrée sur un seul prédicteur ou partagée entre plusieurs | Décomposer la contribution de chaque prédicteur (corrélation partielle, semi-partielle, importance relative) |
+| Conclure à une relation causale parce qu'un coefficient change fortement après l'ajout d'une variable | Plusieurs mécanismes structurels distincts (médiation, confusion, cause commune) produisent ce même symptôme | Rattacher toute interprétation causale à une théorie explicite, distincte de la simple observation du modèle |
+| Confondre l'ordre d'entrée d'une régression hiérarchique avec la structure génératrice des prédicteurs | L'ordre d'entrée est un choix analytique; la structure génératrice (visible seulement pour les données simulées) est une propriété du mécanisme qui a produit les données | Garder les deux objets distincts : structure génératrice dans **Données**, ordre analytique dans **Analyse** |
+
+## Quiz
+
+::: {.callout-note title="Question 1 — numérique"}
+Un modèle est estimé avec $n = 100$ observations et $p = 4$ prédicteurs, et affiche $R^2 = 0{,}52$. Calculez le $R^2$ ajusté (arrondi à trois décimales).
+
+::: {.callout-tip title="Réponse" collapse="true"}
+$$
+R^2_{\text{ajusté}} = 1 - (1-0{,}52)\times\frac{100-1}{100-4-1} = 1 - 0{,}48\times\frac{99}{95} \approx 0{,}500.
+$$
+:::
+:::
+
+::: {.callout-note title="Question 2 — vrai ou faux"}
+Un coefficient de régression multiple non significatif ($p > 0{,}05$) démontre que la variable correspondante n'a aucune relation avec $Y$ dans la population.
+
+::: {.callout-tip title="Réponse" collapse="true"}
+**Faux.** Un test non significatif indique seulement qu'une association conditionnelle n'a pas été détectée avec les données disponibles. Cela peut refléter un effet réellement nul dans la population, mais aussi une puissance insuffisante, une forte colinéarité ou une erreur-type élevée pour d'autres raisons.
+:::
+:::
+
+::: {.callout-note title="Question 3 — diagnostic de scénario"}
+Un chercheur observe que la corrélation brute entre les heures d'étude et la note d'examen est de 0,45. Lorsqu'il ajoute le niveau de préparation antérieure dans un modèle multiple, le coefficient des heures d'étude chute à une valeur proche de zéro et devient non significatif. Il conclut que « les heures d'étude n'ont finalement aucun effet sur la note ». Que peut-on dire de cette conclusion?
+
+::: {.callout-tip title="Réponse" collapse="true"}
+La conclusion va au-delà de ce que les données permettent d'affirmer. La chute du coefficient montre que les heures d'étude et la préparation antérieure partagent une part importante d'information associée à la note — vraisemblablement parce que les étudiants mieux préparés étudient aussi davantage. Cela ne prouve pas que les heures d'étude n'ont « aucun effet »; cela indique plutôt que leur association marginale avec la note passait en bonne partie par (ou était confondue avec) la préparation antérieure. Une interprétation causale exigerait une théorie explicite et, le cas échéant, un modèle représentant directement la structure entre ces variables.
+:::
+:::

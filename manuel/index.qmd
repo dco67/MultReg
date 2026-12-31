@@ -1,0 +1,64 @@
+::: {.content-hidden when-format="epub"}
+
+::: {.content-visible when-format="html"}
+
+![](cover.png){fig-align="center" width="78%"}
+
+:::
+
+:::                                           
+
+# Préface {.unnumbered}
+
+**Application** : [shiny.dcstats.org/MultReg](https://shiny.dcstats.org/MultReg/){target="_blank"}
+
+La régression linéaire multiple permet d'étudier la relation entre une variable dépendante quantitative et plusieurs prédicteurs considérés simultanément. Elle prolonge la régression linéaire simple, mais elle introduit aussi une question essentielle : **que représente la contribution d'un prédicteur lorsque les autres variables du modèle sont également prises en compte?**
+
+Ce manuel accompagne l'application **multreg — Analyse de Régression Linéaire Multiple**. L'application permet d'expérimenter directement avec les données, les modèles et les diagnostics; le manuel développe les idées statistiques qui rendent ces résultats interprétables. Les deux ressources ont donc été conçues pour être utilisées ensemble : l'application sert à observer et à manipuler, tandis que le manuel sert à comprendre, justifier et interpréter.
+
+## Une idée centrale : raisonner conditionnellement
+
+Dans un modèle de régression multiple,
+
+$$
+Y = \beta_0 + \beta_1X_1 + \beta_2X_2 + \cdots + \beta_pX_p + \varepsilon,
+$$
+
+le coefficient $\beta_j$ ne décrit pas simplement la relation brute entre $X_j$ et $Y$. Il représente la variation attendue de $Y$ associée à une augmentation d'une unité de $X_j$, **à valeurs constantes des autres prédicteurs du modèle**.
+
+Cette distinction entre relation brute et relation conditionnelle est au cœur de la régression multiple. Elle explique pourquoi un coefficient peut changer lorsque de nouveaux prédicteurs sont ajoutés au modèle, pourquoi deux variables fortement corrélées peuvent se partager l'information associée à $Y$, et pourquoi l'ordre d'entrée des variables devient important dans une régression hiérarchique.
+
+## Ce que l'application permet d'explorer
+
+L'application repose sur trois grands espaces de travail.
+
+Dans **Données**, on peut générer des données simulées ou importer ses propres données. Le générateur permet de choisir la taille de l'échantillon, le nombre de prédicteurs, leurs effets directs sur $Y$, la force maximale des relations entre prédicteurs et l'écart-type du bruit. Pour les données simulées, l'application conserve la structure génératrice et permet ainsi de comparer ce qui est connu dans la population simulée avec ce que le modèle estime dans l'échantillon.
+
+Dans **Analyse**, on choisit la variable dépendante et les prédicteurs, puis on explore trois onglets complémentaires. Le **Modèle Complet** fournit les coefficients non standardisés et standardisés, les erreurs-types, les tests individuels, les corrélations partielles et semi-partielles, une mesure d'importance relative ainsi que le $R^2$, le $R^2$ ajusté et l'analyse de la variance. La **Régression hiérarchique** permet d'étudier ce qui se produit lorsque les prédicteurs sont introduits selon un ordre théoriquement motivé. L'onglet **Évolution des coefficients** montre enfin comment les estimations changent à mesure que de nouvelles variables entrent dans les modèles hiérarchiques — une représentation particulièrement utile pour comprendre le partage de variance entre prédicteurs et pour éviter d'interpréter un coefficient comme s'il existait indépendamment du reste du modèle.
+
+Enfin, **Diagnostics** regroupe les outils consacrés à la colinéarité, à la normalité des résidus, à l'homoscédasticité, à la linéarité, aux observations potentiellement influentes et aux configurations multivariées inhabituelles des prédicteurs.
+## Pourquoi simuler des données?
+
+La simulation joue ici un rôle pédagogique important. Avec des données réelles, la structure de la population est inconnue : on observe seulement un échantillon et on tente d'inférer les relations qui l'ont produit. Avec des données simulées, on peut au contraire définir une structure génératrice, produire un échantillon à partir de cette structure et comparer ensuite les paramètres vrais aux estimations obtenues.
+
+Dans **multreg**, les prédicteurs simulés peuvent être reliés entre eux. Les coefficients définis pour les chemins entre prédicteurs décrivent cette structure génératrice, tandis que les coefficients associés directement à $Y$ définissent les effets directs vrais. L'application peut alors décomposer les effets sur $Y$ en effets directs, indirects et totaux.
+
+Cette possibilité est particulièrement utile pour comprendre une limite importante de la régression multiple : un changement de coefficient après l'ajout d'un prédicteur révèle qu'une partie de l'information est partagée, mais **ne permet pas à lui seul d'identifier la structure causale qui relie les variables**. Une interprétation causale exige une théorie et, lorsque les relations entre variables doivent être représentées explicitement, des modèles de chemins ou des modèles d'équations structurelles deviennent plus appropriés.
+
+## Parcours proposé
+
+Le manuel suit une progression qui reprend les opérations réalisées dans l'application, tout en développant la théorie qui les sous-tend.
+
+On commencera par les fondements de la régression multiple et par la logique du contrôle statistique. On examinera ensuite les données et la simulation, puis l'estimation et l'interprétation du modèle complet. Une attention particulière sera accordée aux différentes façons de décrire la contribution d'un prédicteur : coefficient non standardisé, coefficient standardisé, corrélation partielle, corrélation semi-partielle et importance relative.
+
+La régression hiérarchique sera ensuite étudiée comme une stratégie théoriquement motivée de comparaison de modèles emboîtés. Les derniers chapitres seront consacrés à la colinéarité, aux postulats, aux observations influentes et aux cas multivariés. Un exemple complet réunira finalement toutes les étapes dans une analyse cohérente.
+
+::: {.callout-tip title="Utiliser le manuel avec l'application"}
+Lorsque le manuel présente une idée ou un diagnostic, reproduisez-la dans **multreg**. Faites varier les effets directs, la force des relations entre prédicteurs, le niveau de bruit ou l'ordre d'entrée des variables. La régression multiple devient beaucoup plus intuitive lorsqu'on observe comment les mêmes données peuvent produire des coefficients différents selon le modèle considéré.
+:::
+
+## Objectifs d'apprentissage
+
+À la fin de ce manuel, vous devriez être en mesure de comprendre ce que signifie « maintenir les autres prédicteurs constants », distinguer association brute et association conditionnelle, interpréter les coefficients d'un modèle multiple, comparer différentes mesures de contribution des prédicteurs, construire et interpréter une régression hiérarchique, reconnaître les conséquences de la colinéarité, évaluer les principaux postulats du modèle et examiner avec prudence les observations potentiellement influentes ou multivariées inhabituelles.
+
+L'objectif n'est donc pas seulement de savoir **faire fonctionner une régression multiple**, mais de comprendre **ce que chaque résultat permet, et ne permet pas, de conclure**.

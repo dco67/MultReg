@@ -1,0 +1,1324 @@
+# Guide de l'application multreg
+
+Ce chapitre présente **multreg** comme un environnement d'apprentissage de la régression linéaire multiple. Son objectif n'est pas de reprendre toute la théorie développée dans les chapitres précédents, mais de montrer comment utiliser l'application de manière structurée et comment relier ses différents résultats à une véritable démarche d'analyse.
+
+L'application permet de travailler avec des données simulées ou importées, d'ajuster un modèle de régression multiple, d'examiner plusieurs façons de mesurer la contribution des prédicteurs, d'étudier leur entrée hiérarchique et de réaliser les principaux diagnostics nécessaires à une interprétation rigoureuse.
+
+Le parcours général est organisé autour de quatre onglets :
+
+- **Introduction**;
+- **Données**;
+- **Analyse**;
+- **Diagnostics**.
+
+Cette organisation correspond à une progression logique :
+
+$$
+\text{comprendre}
+\longrightarrow
+\text{examiner les données}
+\longrightarrow
+\text{ajuster le modèle}
+\longrightarrow
+\text{évaluer le modèle}.
+$$
+
+Il n'est pas nécessaire d'utiliser chaque fonction à chaque analyse. Le choix des sorties pertinentes dépend toujours de la question de recherche.
+
+::: {.callout-tip title="Une application n'est pas une procédure automatique"}
+Le bon parcours n'est pas « cliquer sur tout ce qui est disponible ». Commencez par la question de recherche, puis utilisez les outils nécessaires pour y répondre et pour vérifier que l'interprétation du modèle demeure raisonnable.
+:::
+
+::: {.callout-tip title="Objectifs d'apprentissage"}
+À la fin de ce chapitre, vous devriez être en mesure de :
+
+- naviguer entre les onglets **Données**, **Analyse** et **Diagnostics** selon une progression justifiée par la question de recherche;
+- choisir judicieusement les réglages du générateur (taille d'échantillon, nombre de prédicteurs, effets directs, amplitude des relations, bruit) selon l'objectif pédagogique poursuivi;
+- interpréter conjointement les différentes colonnes de la table des coefficients sans en privilégier une seule;
+- utiliser les diagnostics de **multreg** comme des outils d'enquête, et non comme des règles automatiques d'acceptation ou de suppression;
+- reconnaître les erreurs d'utilisation les plus courantes de l'application et les éviter dans vos propres analyses.
+:::
+
+::: {.callout-important title="Idée centrale"}
+**multreg** n'est pas un outil qui produit des résultats à copier, mais un laboratoire qui permet de faire varier une seule caractéristique à la fois — taille d'échantillon, bruit, relations entre prédicteurs, effets directs — pour observer ses conséquences. Utilisée ainsi, l'application ne montre pas seulement *comment* obtenir une régression multiple, mais *pourquoi* ses résultats prennent la forme qu'ils prennent.
+:::
+
+### Avant de commencer
+
+Une régression multiple cherche à étudier une variable dépendante quantitative $Y$ à partir de plusieurs prédicteurs.
+
+Le modèle général est
+
+$$
+Y_i
+=
+\beta_0+
+\beta_1X_{i1}+
+\cdots+
+\beta_pX_{ip}
++
+\varepsilon_i.
+$$
+
+Dans **multreg**, deux situations sont possibles.
+
+Avec les **données simulées**, l'application construit elle-même les prédicteurs et la variable dépendante. Le mécanisme générateur est alors connu. On peut comparer les résultats estimés aux paramètres vrais de la population simulée.
+
+Avec des **données importées**, l'application analyse un échantillon fourni par l'utilisateur. La structure génératrice et les paramètres de population sont alors inconnus, comme dans une analyse empirique ordinaire.
+
+Cette différence doit rester présente pendant toute l'utilisation de l'application.
+
+## L'onglet Introduction
+
+![Vue de l'onglet **Introduction** de multreg, point d'entrée conceptuel de l'application.](images/multreg-chap10-introduction.png){#fig-onglet-introduction width="85%"}
+
+La @fig-onglet-introduction montre cet onglet, tel qu'il apparaît à l'ouverture de l'application.
+
+L'onglet **Introduction** présente le rôle général de la régression multiple et le parcours proposé dans l'application.
+
+Il sert surtout de point d'entrée conceptuel.
+
+Avant de passer aux calculs, l'étudiant devrait pouvoir répondre à trois questions :
+
+> Quelle est ma variable dépendante?
+
+> Quels prédicteurs pourraient être associés à cette variable?
+
+> Pourquoi dois-je les considérer simultanément plutôt que séparément?
+
+Si la troisième question n'a pas de réponse claire, l'intérêt d'une analyse multiple n'est probablement pas encore compris.
+
+### Ce qu'il faut retenir de l'introduction
+
+L'idée centrale est que le coefficient d'un prédicteur dans une régression multiple représente une relation **conditionnelle**.
+
+Dans
+
+$$
+Y
+=
+\beta_0+\beta_1X_1+\beta_2X_2+\varepsilon,
+$$
+
+$\beta_1$ ne décrit pas simplement la relation brute entre $X_1$ et $Y$.
+
+Il décrit la relation entre $X_1$ et $Y$ lorsque $X_2$ est également pris en compte.
+
+Cette distinction explique pourquoi les résultats d'une régression multiple peuvent différer des corrélations observées entre les variables.
+
+## L'onglet Données
+
+![Vue générale de l'onglet **Données**, avec le panneau latéral de génération/importation et les sous-onglets Affichage des Données et Statistiques Descriptives.](images/multreg-chap10-donnees.png){#fig-onglet-donnees width="90%"}
+
+La @fig-onglet-donnees montre l'organisation générale de cet onglet.
+
+L'onglet **Données** constitue le point de départ de l'analyse empirique.
+
+Il permet soit de générer des données simulées, soit de travailler avec des données provenant d'un fichier.
+
+Dans les deux cas, il faut examiner les données avant d'ajuster le modèle.
+
+### Travailler avec des données simulées
+
+La simulation constitue une fonction pédagogique centrale de **multreg**.
+
+Elle permet de contrôler plusieurs caractéristiques de la population :
+
+- la taille de l'échantillon;
+- le nombre de prédicteurs;
+- les effets directs des prédicteurs sur $Y$;
+- l'intensité maximale des relations entre variables indépendantes;
+- le niveau de bruit.
+
+L'application permet d'utiliser de 1 à 10 prédicteurs et une taille d'échantillon allant de 30 à 1000 observations.
+
+### Choisir la taille de l'échantillon
+
+La taille de l'échantillon détermine en partie la précision des estimations.
+
+Avec un petit échantillon, les coefficients
+
+$$
+b_1,\ldots,b_p
+$$
+
+peuvent varier fortement d'une simulation à l'autre.
+
+Avec un échantillon plus grand, ils tendent à être plus stables autour des paramètres de population.
+
+Pour observer clairement la structure génératrice lors d'un premier exercice, une taille de plusieurs centaines d'observations est souvent utile.
+
+Pour étudier la variabilité d'échantillonnage, il est au contraire instructif de comparer un petit échantillon à un grand.
+
+### Choisir le nombre de prédicteurs
+
+Le nombre de prédicteurs peut varier de 1 à 10.
+
+Avec un seul prédicteur, l'analyse se rapproche de la régression linéaire simple.
+
+L'intérêt propre de **multreg** apparaît surtout lorsqu'au moins deux prédicteurs sont présents et qu'ils partagent une partie de leur information.
+
+Avec davantage de prédicteurs, on peut étudier plus clairement :
+
+- la variance partagée;
+- la colinéarité;
+- les contributions uniques;
+- l'importance relative;
+- les changements de coefficients;
+- l'ordre d'entrée hiérarchique.
+
+Il faut toutefois garder à l'esprit que la complexité du modèle augmente avec le nombre de variables.
+
+### Définir les effets directs sur Y
+
+Pour chaque prédicteur, le générateur permet de définir son effet direct sur $Y$.
+
+Si l'on choisit par exemple
+
+$$
+\beta_1=0.50,
+$$
+
+cela signifie que le mécanisme générateur contient un effet direct de $X_1$ sur $Y$ égal à 0.50.
+
+Après simulation, le coefficient estimé
+
+$$
+b_1
+$$
+
+ne sera généralement pas exactement égal à 0.50.
+
+Cette différence est normale : $b_1$ est calculé dans un échantillon particulier.
+
+La simulation permet précisément d'observer cette distinction entre **paramètre** et **estimation**.
+
+### Définir les relations entre prédicteurs
+
+Le contrôle portant sur l'amplitude maximale des relations entre variables indépendantes détermine la force potentielle des coefficients structurels utilisés pour construire les $X$.
+
+Il ne fixe pas directement leurs corrélations observées.
+
+Lorsque cette amplitude est faible, les prédicteurs tendent à partager moins d'information.
+
+Lorsqu'elle augmente, la structure entre prédicteurs peut devenir plus forte et les problèmes de séparation de leurs contributions deviennent plus visibles.
+
+Ce contrôle est particulièrement utile pour étudier la colinéarité et la variance partagée.
+
+### Comprendre la structure génératrice
+
+Le générateur construit les prédicteurs selon une structure dirigée acyclique.
+
+Le premier prédicteur constitue une innovation. Les prédicteurs suivants peuvent dépendre d'un ou de deux prédicteurs générés précédemment.
+
+Une structure simple pourrait prendre la forme
+
+$$
+X_2=a_{21}X_1+u_2,
+$$
+
+$$
+X_3=a_{31}X_1+a_{32}X_2+u_3.
+$$
+
+La variable dépendante est ensuite générée à partir des effets directs choisis :
+
+$$
+Y
+=
+\beta_0+
+\beta_1X_1+
+\cdots+
+\beta_pX_p+
+\varepsilon.
+$$
+
+Cette structure permet de produire des prédicteurs reliés entre eux sans confondre leurs relations avec leurs effets directs sur $Y$.
+
+### Régler le bruit
+
+Le bruit représente la variation de $Y$ qui n'est pas expliquée par les prédicteurs.
+
+Une augmentation de son écart-type augmente généralement la dispersion autour de la relation moyenne.
+
+Les paramètres
+
+$$
+\beta_j
+$$
+
+ne changent pas pour autant.
+
+Ainsi, augmenter le bruit ne réduit pas automatiquement les effets vrais. Cela rend plutôt leur estimation plus difficile relativement à la quantité de variation inexpliquée.
+
+Cette fonction est particulièrement utile pour étudier le rapport signal-bruit.
+
+### Générer plusieurs échantillons
+
+Une seule simulation ne doit jamais être considérée comme « la » représentation de la population.
+
+Relancer la génération avec les mêmes paramètres produit un autre échantillon.
+
+Les coefficients, valeurs de $p$, $R^2$ et diagnostics peuvent alors changer.
+
+Cette répétition est l'un des exercices les plus utiles de l'application, car elle rend immédiatement visible la variabilité d'échantillonnage.
+
+::: {.callout-note title="La population reste la même, l'échantillon change"}
+Lorsque vous conservez les mêmes paramètres du générateur et simulez de nouveau les données, vous ne changez pas nécessairement le phénomène étudié. Vous tirez simplement un nouvel échantillon du même mécanisme.
+:::
+
+## Importer ses propres données
+
+**multreg** permet également de travailler avec des données externes.
+
+Les formats pris en charge comprennent notamment :
+
+- CSV;
+- SPSS;
+- Stata.
+
+Cette possibilité permet de passer du laboratoire de simulation à une analyse plus proche de la pratique de recherche.
+
+### Ce qui disparaît avec les données importées
+
+Lorsque les données sont simulées, l'application connaît :
+
+- la structure entre les prédicteurs;
+- les coefficients structurels;
+- les effets directs vrais sur $Y$;
+- les effets indirects;
+- les effets totaux.
+
+Avec des données importées, cette information n'existe pas.
+
+L'application peut estimer des associations et des coefficients, mais elle ne peut pas révéler automatiquement le mécanisme qui a produit les données.
+
+Cette différence est essentielle.
+
+Une matrice de corrélations observées ne devient jamais un diagramme causal simplement parce qu'elle est analysée par une régression.
+
+## Examiner les données
+
+Avant de passer à l'onglet **Analyse**, il faut utiliser les sorties descriptives disponibles dans **Données**.
+
+L'objectif est de comprendre les variables et leurs relations avant de demander au modèle de les résumer.
+
+### Affichage des données
+
+L'affichage du jeu de données permet de vérifier sa structure générale.
+
+Avec des données importées, cette étape est particulièrement importante.
+
+Il faut notamment vérifier :
+
+- quelles variables sont disponibles;
+- si les valeurs semblent plausibles;
+- si les variables choisies pour l'analyse correspondent bien à leur interprétation;
+- si l'importation a produit le format attendu.
+
+Un modèle sophistiqué ne corrige pas un jeu de données mal compris.
+
+### Statistiques descriptives
+
+Les statistiques descriptives permettent d'examiner les caractéristiques générales des variables.
+
+La moyenne et la dispersion donnent une première idée de leur échelle.
+
+Dans les données simulées de **multreg**, les prédicteurs ne sont pas standardisés après leur génération.
+
+Cette caractéristique explique pourquoi les coefficients bruts ne doivent pas être comparés directement comme s'ils étaient exprimés sur une même échelle.
+
+### Relations entre variables
+
+La sortie consacrée aux relations entre variables permet d'examiner les associations observées.
+
+Elle constitue un excellent point de comparaison avec les résultats ultérieurs du modèle multiple.
+
+Pour chaque prédicteur, on peut se demander :
+
+> Sa relation brute avec $Y$ ressemble-t-elle à sa relation conditionnelle dans le modèle complet?
+
+Si la réponse est non, les autres prédicteurs jouent un rôle dans la redistribution de l'information.
+
+C'est précisément ce que la régression multiple doit permettre de comprendre.
+
+## Le sous-onglet Structure
+
+Avec les données simulées, **Données > Statistiques descriptives > Structure** fournit une information supplémentaire qui n'est normalement pas disponible dans une étude réelle.
+
+Il présente la structure vraie du générateur entre les variables indépendantes.
+
+### Le diagramme
+
+Le diagramme montre uniquement la structure entre les prédicteurs.
+
+Les flèches représentent les relations utilisées pour les générer.
+
+Les coefficients indiqués sur ces relations sont des **paramètres de population du générateur**.
+
+Ils ne sont pas des coefficients estimés à partir de l'échantillon.
+
+Cette distinction doit être conservée pendant toute l'interprétation.
+
+### Ce que le diagramme ne représente pas
+
+Le diagramme ne doit pas être interprété comme une structure découverte par la régression.
+
+L'application connaît cette structure parce qu'elle a elle-même généré les données.
+
+Dans une étude réelle, l'ordre des variables, leurs corrélations ou les changements de coefficients dans une régression hiérarchique ne suffiraient pas à reconstruire ce diagramme.
+
+::: {.callout-warning title="Structure générée ≠ structure découverte"}
+Le diagramme de **Structure** représente une vérité connue du laboratoire de simulation. Il ne démontre pas qu'une régression multiple permet de découvrir automatiquement une structure causale entre les prédicteurs.
+:::
+
+### Le tableau des effets vrais
+
+Le même sous-onglet présente les effets vrais des prédicteurs sur $Y$.
+
+Pour chaque $X_j$, on distingue :
+
+- l'effet direct;
+- l'effet indirect;
+- l'effet total.
+
+L'effet total peut s'écrire
+
+$$
+\text{effet total}
+=
+\text{effet direct}
++
+\text{effet indirect}.
+$$
+
+Si un prédicteur influence un autre prédicteur qui agit ensuite sur $Y$, un chemin indirect apparaît.
+
+Par exemple,
+
+$$
+X_1\longrightarrow X_2\longrightarrow Y
+$$
+
+produit un effet indirect correspondant au produit des coefficients du chemin.
+
+Cette sortie constitue un repère particulièrement utile pour comprendre ce que le modèle complet estime.
+
+## L'onglet Analyse
+
+![Vue générale de l'onglet **Analyse**, avec le choix de la variable dépendante et des prédicteurs, et les trois onglets Modèle Complet, Régression hiérarchique et Évolution des coefficients.](images/multreg-chap10-analyse.png){#fig-onglet-analyse width="90%"}
+
+La @fig-onglet-analyse montre l'organisation générale de cet onglet.
+
+Une fois les données examinées, l'onglet **Analyse** permet de définir et d'interpréter le modèle.
+
+Il faut d'abord choisir la variable dépendante et les variables indépendantes.
+
+Avec les données simulées, $Y$ est naturellement la variable dépendante et les $X_j$ constituent les prédicteurs.
+
+Avec des données importées, ces choix doivent découler de la question de recherche.
+
+### Choisir les prédicteurs
+
+La présence d'une variable dans le fichier ne constitue pas une raison suffisante pour l'inclure dans le modèle.
+
+Le choix des prédicteurs devrait reposer sur :
+
+- la question de recherche;
+- la théorie;
+- le plan de recherche;
+- les connaissances antérieures;
+- le rôle analytique prévu de chaque variable.
+
+Une stratégie consistant à inclure toutes les variables disponibles puis à conserver celles qui deviennent significatives répond à une autre logique et ne constitue pas la démarche pédagogique proposée par **multreg**.
+
+## Le modèle complet
+
+Le modèle complet examine simultanément tous les prédicteurs sélectionnés.
+
+Avec trois variables, par exemple,
+
+$$
+Y
+=
+b_0+b_1X_1+b_2X_2+b_3X_3+e.
+$$
+
+Les résultats doivent être lus du général au particulier.
+
+Commencez par :
+
+1. le modèle global;
+2. le $R^2$ et le $R^2$ ajusté;
+3. les coefficients;
+4. les différentes mesures de contribution.
+
+### Le R²
+
+Le $R^2$ répond à la question :
+
+> Quelle proportion de la variance observée de $Y$ est expliquée conjointement par les prédicteurs?
+
+Il s'agit d'une propriété du modèle complet dans l'échantillon.
+
+Un $R^2$ élevé n'implique pas que tous les prédicteurs ont une contribution unique importante.
+
+Plusieurs variables peuvent expliquer une grande quantité de variance principalement parce qu'elles partagent de l'information.
+
+### Le R² ajusté
+
+Le $R^2$ ajusté pénalise l'ajout de prédicteurs relativement à l'information disponible.
+
+Il est particulièrement utile lorsque plusieurs modèles de complexité différente sont comparés.
+
+Contrairement au $R^2$, il peut diminuer lorsqu'un prédicteur peu informatif est ajouté.
+
+### Le test global
+
+Le test $F$ global examine
+
+$$
+H_0:
+\beta_1=\cdots=\beta_p=0.
+$$
+
+Un résultat significatif indique que l'ensemble des prédicteurs apporte une information statistiquement détectable sur $Y$.
+
+Il ne signifie pas que tous les coefficients individuels sont significatifs.
+
+Un modèle peut être globalement significatif alors que certains prédicteurs ne possèdent qu'une faible contribution unique.
+
+## Lire la table des coefficients
+
+La table des coefficients constitue l'une des sorties centrales de **multreg**.
+
+Elle rassemble plusieurs mesures qui doivent être distinguées soigneusement.
+
+### Le coefficient non standardisé
+
+Le coefficient
+
+$$
+b_j
+$$
+
+représente la variation moyenne attendue de $Y$ pour une augmentation d'une unité de $X_j$, les autres prédicteurs étant maintenus constants.
+
+C'est généralement la mesure la plus directement interprétable lorsque les unités des variables possèdent une signification concrète.
+
+### Le coefficient standardisé Beta
+
+Le coefficient standardisé replace la relation sur une échelle commune :
+
+$$
+\beta_j^\ast
+=
+b_j\frac{s_{X_j}}{s_Y}.
+$$
+
+Il facilite la comparaison de relations conditionnelles lorsque les prédicteurs ont des échelles différentes.
+
+Il ne doit toutefois pas être interprété comme une mesure universelle de l'importance d'une variable.
+
+### La corrélation partielle
+
+La corrélation partielle décrit la force de la relation entre un prédicteur et $Y$ après retrait de l'information linéaire associée aux autres prédicteurs des deux variables.
+
+Elle répond à une question de relation conditionnelle.
+
+### La corrélation semi-partielle
+
+La corrélation semi-partielle permet d'isoler la contribution unique d'un prédicteur à la variance totale de $Y$.
+
+Son carré correspond à l'augmentation de $R^2$ lorsque le prédicteur est ajouté en dernier :
+
+$$
+sr_j^2
+=
+R^2_{\text{complet}}
+-
+R^2_{(-j)}.
+$$
+
+Cette mesure est particulièrement utile pour distinguer contribution unique et variance partagée.
+
+### L'importance relative
+
+La mesure d'importance relative répartit la variance expliquée entre les prédicteurs en tenant compte des différents ordres possibles d'entrée.
+
+Elle répond à une question différente de celle du $sr^2$.
+
+Une variable peut posséder peu de variance strictement unique tout en participant fortement à la variance expliquée partagée avec d'autres prédicteurs.
+
+C'est pourquoi les pourcentages d'importance relative ne doivent pas nécessairement suivre le même classement que les semi-partielles.
+
+## Lire plusieurs indicateurs ensemble
+
+Une bonne interprétation ne consiste pas à choisir la colonne qui donne le classement préféré.
+
+Pour un prédicteur donné, posez plutôt plusieurs questions.
+
+> Quel est le sens de son coefficient?
+
+> Quelle est sa grandeur sur l'échelle originale?
+
+> Quelle est sa grandeur standardisée?
+
+> Quelle relation conditionnelle conserve-t-il avec $Y$?
+
+> Quelle variance explique-t-il de façon unique?
+
+> Quelle part de la variance expliquée lui revient lorsqu'on répartit aussi la variance partagée?
+
+Cette lecture multidimensionnelle est l'un des principaux apprentissages proposés par l'application.
+
+## Le tableau ANOVA
+
+L'analyse de variance du modèle présente notamment les sommes des carrés de **Type I**, c'est-à-dire séquentielles.
+
+Cela signifie que la contribution attribuée à un prédicteur dépend de ce qui a déjà été introduit.
+
+Avec l'ordre
+
+$$
+X_1,\ X_2,\ X_3,
+$$
+
+la contribution de $X_2$ est évaluée après $X_1$, et celle de $X_3$ après $X_1$ et $X_2$.
+
+Changer l'ordre peut donc modifier ces sommes des carrés.
+
+### Ce qui ne dépend pas de l'ordre
+
+Si le modèle final contient exactement le même ensemble de prédicteurs, changer leur ordre d'écriture ne modifie pas :
+
+- le $R^2$ final;
+- les coefficients finaux;
+- les valeurs prédites finales.
+
+Ce sont les **attributions séquentielles de variance** qui changent.
+
+Cette distinction prépare directement la régression hiérarchique.
+
+## La régression hiérarchique
+
+La partie hiérarchique de l'onglet **Analyse** permet d'étudier une succession de modèles emboîtés.
+
+L'utilisateur peut modifier l'ordre d'entrée des prédicteurs par glisser-déposer.
+
+Cette fonction est particulièrement utile pour montrer que l'ordre constitue une décision analytique.
+
+### Choisir un ordre
+
+L'ordre peut être justifié par exemple par :
+
+- des variables de contrôle introduites d'abord;
+- des variables connues antérieurement;
+- un ensemble de prédicteurs établis avant un prédicteur nouveau;
+- une question théorique portant sur l'information supplémentaire apportée par une variable.
+
+Il ne faut pas réordonner les prédicteurs uniquement pour maximiser les valeurs de $p$ ou les $\Delta R^2$.
+
+L'ordre doit être défendable avant l'interprétation des résultats.
+
+### Le résumé par étape
+
+Pour chaque modèle successif, **multreg** présente notamment :
+
+- le $R^2$;
+- le $R^2$ ajusté;
+- le changement de $R^2$;
+- le test $F$ de changement;
+- sa valeur de $p$.
+
+Si
+
+$$
+R_k^2
+$$
+
+désigne le $R^2$ après l'étape $k$, alors
+
+$$
+\Delta R_k^2
+=
+R_k^2-R_{k-1}^2.
+$$
+
+Cette quantité indique l'information supplémentaire apportée par le prédicteur ajouté à cette étape, compte tenu de ceux déjà présents.
+
+### Le test F de changement
+
+Le test $F$ de changement examine si l'amélioration produite par le nouveau prédicteur est statistiquement détectable.
+
+Pour un seul prédicteur ajouté, ce test est étroitement lié au test du coefficient correspondant dans le modèle augmenté.
+
+La valeur de $p$ doit cependant toujours être interprétée avec la grandeur de
+
+$$
+\Delta R^2.
+$$
+
+Une très petite amélioration peut devenir significative avec un grand échantillon.
+
+### Les coefficients par modèle
+
+L'application permet également de suivre les coefficients à travers les modèles successifs.
+
+Cette sortie montre comment l'interprétation d'un prédicteur change lorsque de nouvelles variables sont prises en compte.
+
+Un coefficient qui diminue après l'ajout d'un autre prédicteur indique que les deux variables partageaient une partie de l'information pertinente pour $Y$.
+
+Un coefficient qui augmente peut révéler une situation de suppression.
+
+Un changement de signe mérite une attention particulière.
+
+Aucun de ces phénomènes n'identifie à lui seul un mécanisme causal.
+
+### Le graphique d'évolution des coefficients
+
+Le graphique d'évolution rend ces changements immédiatement visibles.
+
+Il permet de répondre à des questions comme :
+
+> Quels coefficients restent stables?
+
+> Lesquels changent fortement lorsque d'autres variables entrent?
+
+> À quelle étape le changement principal apparaît-il?
+
+Cette visualisation est particulièrement utile lorsque plusieurs prédicteurs sont présents.
+
+::: {.callout-warning title="Ordre hiérarchique ≠ ordre causal"}
+Le glisser-déposer permet de définir un ordre d'analyse. Il ne transforme pas cet ordre en structure causale. Une variable entrée avant une autre n'est pas automatiquement sa cause.
+:::
+
+## L'onglet Diagnostics
+
+![Vue générale de l'onglet **Diagnostics**, regroupant Colinéarité, Postulats, Points Influents et Cas multivariés.](images/multreg-chap10-diagnostics.png){#fig-onglet-diagnostics width="90%"}
+
+La @fig-onglet-diagnostics montre l'organisation générale de cet onglet.
+
+Une fois le modèle interprété, il faut examiner sa stabilité et son adéquation.
+
+L'onglet **Diagnostics** regroupe trois grandes familles de vérifications :
+
+- **Colinéarité**;
+- **Postulats**;
+- **Points influents** et **Cas multivariés**.
+
+Ces diagnostics répondent à des questions différentes.
+
+Il ne faut pas chercher un verdict global « modèle valide / modèle invalide ».
+
+## Diagnostic de colinéarité
+
+La colinéarité apparaît lorsque certains prédicteurs contiennent une information fortement redondante.
+
+Elle ne signifie pas nécessairement que le modèle global prédit mal $Y$.
+
+Elle affecte surtout la capacité à attribuer précisément la contribution à chaque prédicteur.
+
+### VIF
+
+Le facteur d'inflation de variance est
+
+$$
+VIF_j
+=
+\frac{1}{1-R_j^2},
+$$
+
+où $R_j^2$ provient de la régression de $X_j$ sur les autres prédicteurs.
+
+Lorsque
+
+$$
+VIF_j=1,
+$$
+
+le prédicteur ne présente aucune dépendance linéaire avec les autres.
+
+À mesure que le VIF augmente, la variance du coefficient estimé est davantage gonflée par la redondance entre prédicteurs.
+
+### Tolérance
+
+La tolérance est
+
+$$
+\text{Tolérance}_j
+=
+\frac{1}{VIF_j}
+=
+1-R_j^2.
+$$
+
+Une faible tolérance indique qu'une grande partie de la variance du prédicteur peut être reconstruite à partir des autres.
+
+VIF et tolérance décrivent donc le même phénomène sous deux échelles inverses.
+
+### Valeurs propres et indices de conditionnement
+
+Les valeurs propres permettent d'examiner la géométrie globale des dépendances entre prédicteurs.
+
+Une très petite valeur propre indique une direction dans laquelle il reste très peu de variation indépendante.
+
+L'indice de conditionnement compare cette dimension aux dimensions mieux déterminées.
+
+Un indice élevé attire l'attention sur une dépendance potentiellement problématique.
+
+### Proportions de variance
+
+Les proportions de variance aident à déterminer quels coefficients sont associés à une dimension mal conditionnée.
+
+Un indice de conditionnement élevé devient particulièrement préoccupant lorsque plusieurs coefficients présentent simultanément de grandes proportions de variance sur la même dimension.
+
+L'interprétation doit donc combiner ces diagnostics plutôt que s'arrêter à un seul seuil de VIF.
+
+## Diagnostic des postulats
+
+Le diagnostic **Postulats** examine trois propriétés :
+
+- normalité des résidus;
+- homoscédasticité;
+- linéarité ou spécification.
+
+Pour chacune, **multreg** combine des outils graphiques et des tests formels.
+
+### Normalité
+
+La normalité est examinée avec :
+
+- le QQ plot;
+- le test de Shapiro-Wilk.
+
+Le QQ plot montre la forme des écarts éventuels à la normale.
+
+Shapiro-Wilk fournit un test formel.
+
+Avec un grand échantillon, le test peut détecter de très petites déviations. Avec un petit échantillon, il peut manquer de puissance.
+
+Il faut donc toujours interpréter le test avec le graphique.
+
+### Homoscédasticité
+
+L'homoscédasticité est examinée à partir :
+
+- du graphique des résidus en fonction des valeurs prédites;
+- du test de Breusch-Pagan.
+
+Une dispersion qui s'élargit ou se rétrécit systématiquement peut indiquer une variance non constante.
+
+Breusch-Pagan fournit un complément formel à cette inspection.
+
+L'hétéroscédasticité concerne principalement la validité des erreurs-types classiques et donc l'inférence.
+
+### Linéarité et spécification
+
+La linéarité ou spécification est examinée à l'aide :
+
+- de la structure des résidus;
+- de la courbe LOESS;
+- du test RESET de Ramsey.
+
+Une courbe LOESS qui s'éloigne systématiquement de zéro peut indiquer qu'une structure moyenne demeure non modélisée.
+
+RESET peut également détecter une mauvaise spécification.
+
+Il ne révèle toutefois pas automatiquement la transformation ou la variable qui devrait être ajoutée.
+
+## Diagnostic des points influents
+
+Le diagnostic **Points influents** permet de distinguer trois notions :
+
+- résidu inhabituel;
+- levier élevé;
+- influence sur l'ajustement.
+
+### Résidus studentisés
+
+Les résidus studentisés permettent d'évaluer la grandeur de l'erreur de prédiction relativement à sa variabilité attendue.
+
+Un repère comme
+
+$$
+|r_i|>2
+$$
+
+sert à identifier les observations à examiner.
+
+Il ne s'agit pas d'une règle de suppression.
+
+### Levier
+
+Le levier mesure la position de l'observation dans l'espace des prédicteurs.
+
+Un repère de type
+
+$$
+h_i>\frac{2p}{n}
+$$
+
+permet d'attirer l'attention sur certaines configurations inhabituelles.
+
+Une observation à fort levier n'est pas nécessairement influente si sa valeur de $Y$ reste cohérente avec la relation ajustée.
+
+### Distance de Cook
+
+La distance de Cook combine l'information provenant du résidu et du levier.
+
+Le repère utilisé dans l'application est
+
+$$
+D_i>\frac{4}{n}.
+$$
+
+Une grande distance de Cook indique que l'ajustement pourrait changer sensiblement si l'observation était retirée.
+
+Elle ne signifie pas que l'observation devrait être retirée.
+
+### Graphique de Cook
+
+Le graphique permet d'identifier les observations qui se distinguent particulièrement des autres.
+
+La comparaison relative entre les cas est souvent plus informative qu'une application mécanique du seuil.
+
+### Graphique levier × résidu studentisé
+
+Ce graphique permet de distinguer visuellement :
+
+- grand résidu mais faible levier;
+- fort levier mais petit résidu;
+- combinaison de grand résidu et fort levier.
+
+La troisième situation est généralement la plus susceptible de produire une forte influence.
+
+## Diagnostic des cas multivariés
+
+Le diagnostic **Cas multivariés** utilise la distance de Mahalanobis.
+
+Elle mesure à quel point une combinaison de valeurs des prédicteurs est éloignée du centre multivarié :
+
+$$
+D_{M,i}^2
+=
+(\mathbf x_i-\bar{\mathbf x})'
+\mathbf S^{-1}
+(\mathbf x_i-\bar{\mathbf x}).
+$$
+
+Contrairement à une simple distance calculée variable par variable, Mahalanobis tient compte des corrélations entre prédicteurs.
+
+### Référence du chi carré
+
+Dans **multreg**, la distance est comparée au quantile de 97.5 % d'une distribution du chi carré :
+
+$$
+\chi^2_{p,0.975}.
+$$
+
+Une observation qui dépasse cette référence possède une configuration relativement inhabituelle de prédicteurs.
+
+Elle doit être examinée, non automatiquement supprimée.
+
+### Relation avec le levier
+
+Mahalanobis et levier sont mathématiquement étroitement reliés.
+
+Les deux décrivent la position d'une observation dans l'espace des $X$.
+
+La distance de Cook ajoute ensuite la valeur de $Y$ au raisonnement en évaluant si cette position inhabituelle se combine à une erreur de prédiction suffisante pour modifier l'ajustement.
+
+## Un parcours recommandé pour une analyse complète
+
+Lorsque vous utilisez **multreg** pour une analyse complète, le parcours suivant constitue une bonne discipline.
+
+### Commencer par la question
+
+Formulez la question de recherche avant de regarder les résultats.
+
+Identifiez clairement $Y$ et le rôle prévu de chaque prédicteur.
+
+### Examiner les données
+
+Consultez les statistiques descriptives et les relations entre variables.
+
+Avec des données simulées, examinez aussi **Structure**.
+
+### Ajuster le modèle complet
+
+Examinez :
+
+- le test global;
+- le $R^2$;
+- le $R^2$ ajusté;
+- les coefficients.
+
+### Étudier les contributions
+
+Comparez :
+
+- coefficients bruts;
+- Beta standardisés;
+- corrélations partielles;
+- corrélations semi-partielles;
+- importance relative.
+
+Ne cherchez pas nécessairement un classement unique.
+
+### Utiliser la régression hiérarchique seulement si la question le justifie
+
+Définissez un ordre défendable.
+
+Examinez ensuite :
+
+- les $R^2$ successifs;
+- les $\Delta R^2$;
+- les tests $F$ de changement;
+- l'évolution des coefficients.
+
+### Examiner la colinéarité
+
+Utilisez conjointement :
+
+- VIF;
+- tolérance;
+- valeurs propres;
+- indices de conditionnement;
+- proportions de variance.
+
+### Examiner les postulats
+
+Combinez :
+
+- graphiques;
+- LOESS;
+- Shapiro-Wilk;
+- Breusch-Pagan;
+- RESET.
+
+Ne transformez pas les valeurs de $p$ en verdicts automatiques.
+
+### Examiner les observations particulières
+
+Consultez :
+
+- résidus studentisés;
+- levier;
+- Cook;
+- Mahalanobis.
+
+Si un cas est signalé, cherchez à comprendre pourquoi.
+
+### Revenir à la question de recherche
+
+Une fois tous les résultats examinés, revenez au problème initial.
+
+La conclusion devrait répondre à la question substantielle, non réciter la liste des sorties de l'application.
+
+## Parcours rapide pour une première utilisation
+
+Pour une première exploration de **multreg**, un exercice simple suffit.
+
+Générez environ 300 à 500 observations avec trois prédicteurs.
+
+Attribuez des effets directs différents, par exemple un effet fort, un effet modéré et un effet faible.
+
+Choisissez d'abord une faible amplitude des relations entre prédicteurs.
+
+Examinez :
+
+1. les relations observées;
+2. la structure vraie;
+3. le modèle complet;
+4. les différentes mesures de contribution;
+5. la régression hiérarchique;
+6. les diagnostics.
+
+Augmentez ensuite fortement les relations entre prédicteurs et recommencez.
+
+La comparaison des deux scénarios permet de voir immédiatement pourquoi la régression multiple devient plus difficile — et plus intéressante — lorsque les prédicteurs partagent de l'information.
+
+## Parcours pour étudier la variabilité d'échantillonnage
+
+Fixez une structure et des effets directs.
+
+Commencez avec
+
+$$
+n=50.
+$$
+
+Générez plusieurs échantillons et observez la variabilité des coefficients.
+
+Passez ensuite à
+
+$$
+n=500.
+$$
+
+Répétez l'exercice.
+
+Comparez :
+
+- les coefficients;
+- les erreurs-types;
+- les valeurs de $p$;
+- le $R^2$;
+- les diagnostics.
+
+Vous constaterez que les paramètres de population peuvent rester identiques alors que la stabilité des résultats change considérablement.
+
+## Parcours pour étudier le bruit
+
+Fixez :
+
+- la taille de l'échantillon;
+- le nombre de prédicteurs;
+- les effets directs;
+- la structure entre $X$.
+
+Générez d'abord les données avec peu de bruit.
+
+Augmentez ensuite son écart-type.
+
+Comparez les modèles.
+
+Cette expérience montre que l'effet vrai et la facilité avec laquelle on peut l'estimer sont deux propriétés différentes.
+
+## Parcours pour étudier la variance partagée
+
+Choisissez plusieurs prédicteurs avec des effets directs non nuls.
+
+Commencez avec de faibles relations entre les $X$.
+
+Comparez :
+
+- Beta;
+- semi-partielles;
+- importance relative.
+
+Augmentez ensuite les relations entre prédicteurs.
+
+Les contributions strictement uniques devraient généralement devenir plus difficiles à isoler, tandis que l'importance relative peut continuer à attribuer une partie substantielle de la variance expliquée aux prédicteurs concernés.
+
+Cette expérience constitue une excellente illustration de la différence entre **information unique** et **information partagée**.
+
+## Parcours pour étudier l'ordre hiérarchique
+
+Choisissez trois ou quatre prédicteurs.
+
+Dans la partie hiérarchique, définissez un premier ordre et notez :
+
+- les $\Delta R^2$;
+- les tests de changement;
+- l'évolution des coefficients.
+
+Inversez ensuite l'ordre de plusieurs prédicteurs.
+
+Le modèle final doit contenir le même ensemble de variables.
+
+Observez que :
+
+- le $R^2$ final reste le même;
+- les coefficients du modèle final restent les mêmes;
+- les contributions séquentielles changent;
+- les trajectoires intermédiaires changent.
+
+Cette expérience démontre directement que l'ordre hiérarchique décrit une stratégie d'analyse et non une propriété causale automatiquement découverte dans les données.
+
+## Comment utiliser multreg dans un travail étudiant
+
+L'application peut servir à trois niveaux.
+
+### Comprendre une notion
+
+Utilisez la simulation pour isoler un phénomène :
+
+- colinéarité;
+- bruit;
+- taille d'échantillon;
+- variance partagée;
+- influence.
+
+Modifiez une caractéristique à la fois.
+
+### Réaliser une analyse guidée
+
+Utilisez un scénario contextualisé, comme l'exemple de réussite universitaire du chapitre précédent.
+
+Suivez alors le parcours complet depuis les données jusqu'aux diagnostics.
+
+### Analyser ses propres données
+
+Importez un fichier et formulez une question de recherche.
+
+Dans ce contexte, rappelez-vous que les paramètres vrais et la structure génératrice ne sont plus connus.
+
+L'interprétation doit donc être plus prudente que dans le laboratoire de simulation.
+
+## Quelques erreurs d'utilisation à éviter
+
+L'application rend de nombreux résultats facilement accessibles. Cette facilité ne doit pas encourager une analyse mécanique.
+
+### Choisir les prédicteurs selon leurs valeurs de p
+
+Ne construisez pas le modèle uniquement en ajoutant ou retirant des variables jusqu'à obtenir un ensemble de coefficients significatifs.
+
+La sélection doit d'abord être guidée par la question de recherche.
+
+### Classer les variables uniquement avec Beta
+
+Un grand coefficient standardisé n'est pas une définition universelle de l'importance.
+
+Examinez également les contributions uniques et la variance partagée.
+
+### Réordonner la hiérarchie jusqu'à obtenir le résultat souhaité
+
+Le glisser-déposer est un outil pédagogique et analytique.
+
+Il ne doit pas servir à chercher l'ordre qui maximise artificiellement les $\Delta R^2$ ou la significativité.
+
+### Supprimer les cas signalés par les diagnostics
+
+Un seuil de Cook, de levier, de résidu ou de Mahalanobis indique un cas à examiner.
+
+Il ne constitue pas une instruction de suppression.
+
+### Confondre corrélation et causalité
+
+Ni un coefficient significatif, ni un ordre hiérarchique, ni un bon diagnostic ne suffisent à établir un effet causal.
+
+### Chercher un modèle « parfait »
+
+Des données réelles produisent rarement des diagnostics parfaitement idéaux.
+
+L'objectif est de déterminer si les écarts sont suffisamment importants pour compromettre l'utilisation envisagée du modèle.
+
+## Une stratégie de lecture efficace
+
+Face à une sortie de **multreg**, il est utile de conserver quatre niveaux d'interprétation.
+
+### Niveau descriptif
+
+Que montrent les données?
+
+Moyennes, dispersions et corrélations appartiennent à ce niveau.
+
+### Niveau du modèle
+
+Que montre la relation conditionnelle entre $Y$ et les prédicteurs?
+
+Coefficients, $R^2$ et test global appartiennent à ce niveau.
+
+### Niveau de contribution
+
+Comment l'information explicative se répartit-elle?
+
+Beta, corrélations partielles, semi-partielles, importance relative et $\Delta R^2$ appartiennent à ce niveau.
+
+### Niveau diagnostique
+
+Dans quelle mesure l'interprétation est-elle stable et adéquate?
+
+Colinéarité, résidus, influence et cas multivariés appartiennent à ce niveau.
+
+Une analyse complète passe par ces quatre niveaux sans les confondre.
+
+## De multreg à une analyse autonome
+
+Le but ultime de l'application n'est pas que l'étudiant mémorise l'emplacement de chaque sortie.
+
+Il est qu'il puisse progressivement raisonner sans dépendre de l'interface.
+
+Devant une nouvelle question de recherche, il devrait pouvoir se demander spontanément :
+
+> Ai-je plusieurs prédicteurs qui partagent de l'information?
+
+> Quelle est ma question globale?
+
+> Quelle relation conditionnelle m'intéresse?
+
+> Ai-je besoin d'une contribution unique, d'une importance relative ou d'une comparaison hiérarchique?
+
+> Les coefficients sont-ils suffisamment stables?
+
+> Les résidus révèlent-ils une structure?
+
+> Quelques observations dominent-elles les résultats?
+
+> Jusqu'où puis-je aller dans mon interprétation?
+
+Lorsque ces questions deviennent naturelles, l'application a rempli son rôle pédagogique.
+
+::: {.callout-warning title="Pièges classiques"}
+- Cliquer sur tous les onglets disponibles sans avoir formulé de question de recherche préalable.
+- Comparer directement des coefficients bruts entre prédicteurs pour juger de leur importance, alors que les prédicteurs simulés ne sont pas standardisés et peuvent avoir des variances très différentes.
+- Interpréter un seul indicateur de contribution (souvent le Beta) comme s'il donnait la réponse définitive à la question « quel prédicteur compte le plus? ».
+- Traiter les seuils diagnostiques (VIF, |r| > 2, $D_i$ > 4/n, quantile de Mahalanobis) comme des verdicts automatiques plutôt que comme des repères à examiner en contexte.
+- Réordonner la régression hiérarchique jusqu'à trouver la séquence qui maximise un $\Delta R^2$ ou une significativité, plutôt que de fixer l'ordre à partir d'une justification analytique établie à l'avance.
+:::
+
+## À retenir
+
+**multreg** est organisé autour d'un parcours simple :
+
+$$
+\text{Données}
+\longrightarrow
+\text{Analyse}
+\longrightarrow
+\text{Diagnostics}.
+$$
+
+L'onglet **Données** permet de simuler ou d'importer les observations, puis d'examiner leurs caractéristiques descriptives et leurs relations.
+
+Avec les données simulées, le sous-onglet **Structure** fournit une information exceptionnelle : la structure génératrice vraie entre les prédicteurs ainsi que leurs effets directs, indirects et totaux sur $Y$.
+
+L'onglet **Analyse** permet d'ajuster le modèle complet et de distinguer plusieurs dimensions de la contribution des prédicteurs : coefficient brut, Beta standardisé, corrélation partielle, corrélation semi-partielle et importance relative.
+
+La régression hiérarchique permet d'étudier l'information supplémentaire apportée à différentes étapes et l'évolution des coefficients lorsque de nouveaux prédicteurs sont introduits. L'ordre doit être justifié par la question de recherche et ne doit jamais être confondu avec une structure causale.
+
+L'onglet **Diagnostics** permet d'examiner la colinéarité, les postulats, les points influents et les cas multivariés.
+
+Les seuils diagnostiques servent à repérer les situations qui méritent une inspection. Ils ne constituent pas des règles automatiques de suppression ou d'acceptation.
+
+Enfin, l'utilisation la plus instructive de **multreg** consiste souvent à modifier **une seule caractéristique à la fois** — taille d'échantillon, bruit, relations entre prédicteurs ou effets directs — puis à observer les conséquences sur les estimations.
+
+L'application devient alors un véritable laboratoire : elle ne montre pas seulement comment obtenir une régression multiple, mais **pourquoi ses résultats prennent la forme qu'ils prennent**.
+
+## Erreurs fréquentes
+
+| Erreur fréquente | Pourquoi c'est trompeur | Ce qu'il faut faire à la place |
+|---|---|---|
+| Ajuster le modèle avant d'avoir examiné les données et la question de recherche | Un modèle sophistiqué ne corrige pas un jeu de données mal compris | Suivre le parcours **Données → Analyse → Diagnostics**, en commençant toujours par la question |
+| Comparer des coefficients bruts entre prédicteurs pour juger leur importance | Les prédicteurs simulés ne sont pas standardisés et peuvent avoir des échelles très différentes | Comparer plutôt les coefficients standardisés (Beta), ou une mesure de contribution adaptée à la question |
+| Sélectionner les prédicteurs finaux en fonction de leurs valeurs $p$ | Cette pratique répond à une logique de recherche de significativité, pas à la question de recherche | Choisir les prédicteurs à partir de la théorie, du plan de recherche et du rôle analytique prévu de chaque variable |
+| Réordonner la régression hiérarchique jusqu'à obtenir le $\Delta R^2$ ou la significativité désirée | Cette pratique transforme l'ordre en outil d'optimisation post hoc | Fixer l'ordre à partir d'une justification établie avant l'examen des résultats |
+| Supprimer systématiquement les observations signalées par les diagnostics | Un seuil dépassé indique un cas à examiner, pas une instruction de suppression | Enquêter sur l'observation (données, contexte, sensibilité des conclusions) avant toute décision |
+
+## Quiz
+
+::: {.callout-note title="Question 1 — numérique"}
+Dans la régression hiérarchique, un modèle après l'étape $k-1$ affiche $R_{k-1}^2 = 0{,}40$, et le modèle après l'étape $k$ affiche $R_k^2 = 0{,}47$. Quel est le $\Delta R_k^2$ associé à cette étape?
+
+::: {.callout-tip title="Réponse" collapse="true"}
+$\Delta R_k^2 = R_k^2 - R_{k-1}^2 = 0{,}47 - 0{,}40 = 0{,}07$.
+:::
+:::
+
+::: {.callout-note title="Question 2 — vrai ou faux"}
+Avec les données importées dans **multreg**, l'application peut toujours afficher la structure génératrice vraie et les effets directs, indirects et totaux sur $Y$, comme elle le fait pour les données simulées.
+
+::: {.callout-tip title="Réponse" collapse="true"}
+**Faux.** Cette information n'existe que pour les données simulées, parce que **multreg** a elle-même construit le mécanisme générateur. Avec des données importées, la structure génératrice et les paramètres de population sont inconnus, comme dans toute analyse empirique ordinaire — l'application peut estimer des associations, mais ne peut pas révéler automatiquement le mécanisme qui a produit les données.
+:::
+:::
+
+::: {.callout-note title="Question 3 — diagnostic de scénario"}
+Un étudiant construit son modèle en ajoutant d'abord toutes les variables disponibles dans son fichier de données, puis retire une à une celles dont le coefficient n'est pas significatif, jusqu'à ce qu'il ne reste que des coefficients significatifs. Il présente ce modèle final comme le résultat de son analyse. Que peut-on dire de cette démarche?
+
+::: {.callout-tip title="Réponse" collapse="true"}
+Cette démarche ne correspond pas à la logique pédagogique proposée par **multreg**. Le choix des prédicteurs devrait reposer sur la question de recherche, la théorie, le plan de recherche et le rôle analytique prévu de chaque variable — pas sur une sélection itérative fondée sur les valeurs $p$. Une telle stratégie de sélection risque de produire un modèle qui capitalise sur des fluctuations d'échantillonnage plutôt que sur une structure théoriquement motivée, et rend l'inférence statistique des coefficients restants difficile à interpréter correctement.
+:::
+:::

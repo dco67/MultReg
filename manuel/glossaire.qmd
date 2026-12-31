@@ -1,0 +1,260 @@
+# Glossaire {.unnumbered}
+
+Ce glossaire rassemble les principaux termes utilisés dans le manuel. Les définitions sont volontairement courtes : elles servent de repères rapides et renvoient aux chapitres pour les développements théoriques et les exemples.
+
+## Analyse de sensibilité
+
+Comparaison des résultats obtenus avec et sans une observation influente, afin de déterminer si les conclusions dépendent fortement de sa présence dans l'échantillon.
+
+## Association conditionnelle
+
+Relation entre un prédicteur et la variable dépendante après prise en compte des autres prédicteurs du modèle. Un coefficient de régression multiple décrit généralement une association conditionnelle, et non une simple relation brute.
+
+## Association marginale
+
+Relation entre deux variables examinées sans conditionner sur les autres variables du modèle. Une corrélation simple entre $X_j$ et $Y$ constitue une mesure d'association marginale.
+
+## Bêta standardisé
+
+Coefficient de régression exprimé en unités d'écart-type :
+
+$$
+\beta_j^\ast=b_j\frac{s_{X_j}}{s_Y}.
+$$
+
+Il facilite la comparaison des relations conditionnelles entre prédicteurs mesurés sur des échelles différentes, mais ne constitue pas une mesure universelle d'importance.
+
+## Bruit
+
+Part de la variation de $Y$ qui n'est pas expliquée par les prédicteurs du modèle. Dans le générateur de **multreg**, le bruit est représenté par le terme d'erreur $\varepsilon$.
+
+## Cas multivarié
+
+Observation possédant une combinaison inhabituelle de valeurs sur plusieurs prédicteurs, même si aucune de ces valeurs n'est nécessairement extrême prise isolément.
+
+## Coefficient de détermination — R²
+
+Proportion de la variance observée de $Y$ expliquée par l'ensemble des prédicteurs du modèle :
+
+$$
+R^2=1-\frac{SSE}{SST}.
+$$
+
+## Coefficient non standardisé
+
+Coefficient $b_j$ exprimant la variation moyenne attendue de $Y$ associée à une augmentation d'une unité de $X_j$, lorsque les autres prédicteurs sont maintenus constants.
+
+## Colinéarité
+
+Dépendance linéaire entre plusieurs prédicteurs. Une forte colinéarité peut augmenter les erreurs-types et rendre les coefficients individuels instables sans nécessairement réduire fortement la qualité prédictive globale du modèle.
+
+## Corrélation partielle
+
+Mesure de la relation entre $X_j$ et $Y$ après retrait de l'information linéaire associée aux autres prédicteurs dans les deux variables.
+
+## Corrélation semi-partielle
+
+Mesure de la relation entre $Y$ et la partie de $X_j$ qui n'est pas expliquée par les autres prédicteurs. Son carré correspond à la contribution unique de $X_j$ au $R^2$ lorsqu'il est ajouté en dernier.
+
+## DAG
+
+Graphe dirigé acyclique (*directed acyclic graph*) utilisé par le générateur de **multreg** pour relier les prédicteurs entre eux. Une variable ne peut dépendre que de variables générées avant elle, ce qui exclut toute boucle entre deux prédicteurs.
+
+## Distance de Cook
+
+Mesure de l'influence globale d'une observation sur l'ajustement du modèle. Elle combine notamment l'information provenant du résidu et du levier.
+
+## Distance de Mahalanobis
+
+Distance multivariée tenant compte des variances et covariances entre prédicteurs :
+
+$$
+D_{M,i}^2=
+(\mathbf{x}_i-\bar{\mathbf{x}})'
+\mathbf{S}^{-1}
+(\mathbf{x}_i-\bar{\mathbf{x}}).
+$$
+
+Elle permet de repérer des configurations inhabituelles dans l'espace des prédicteurs.
+
+## Effet direct
+
+Dans la structure simulée de **multreg**, effet d'un prédicteur sur $Y$ qui ne passe pas par un autre prédicteur.
+
+## Effet indirect
+
+Dans la structure génératrice simulée, effet transmis par un ou plusieurs prédicteurs intermédiaires. Pour un chemin simple $X_1\rightarrow X_2\rightarrow Y$, l'effet indirect correspond au produit des coefficients du chemin.
+
+## Effet total
+
+Somme des effets direct et indirect d'un prédicteur sur $Y$ dans la structure génératrice simulée.
+
+## Erreur
+
+Écart théorique entre une valeur de $Y$ et sa moyenne conditionnelle dans la population. L'erreur $\varepsilon_i$ appartient au modèle de population et n'est pas directement observée.
+
+## Erreur-type
+
+Mesure de la variabilité d'échantillonnage d'un estimateur. Une grande erreur-type indique qu'un coefficient est estimé avec moins de précision.
+
+## Homoscédasticité
+
+Hypothèse selon laquelle la variance des erreurs est approximativement constante pour les différentes valeurs des prédicteurs ou de la moyenne conditionnelle.
+
+## Importance relative
+
+Répartition de la variance expliquée entre les prédicteurs. La méthode LMG utilisée dans le manuel moyenne les contributions en $\Delta R^2$ d'un prédicteur sur les différents ordres possibles d'entrée.
+
+## Indice de conditionnement
+
+Diagnostic de colinéarité fondé sur les valeurs propres de la matrice décrivant les prédicteurs. Un indice élevé peut révéler une dimension presque linéairement dépendante.
+
+## Influence
+
+Degré auquel une observation contribue à déterminer les résultats du modèle. Une observation est influente lorsque son retrait modifierait sensiblement l'ajustement.
+
+## Levier
+
+Mesure de la position d'une observation dans l'espace des prédicteurs. Un levier élevé indique une configuration de $X$ éloignée du centre du nuage multivarié.
+
+## Linéarité
+
+Hypothèse selon laquelle la moyenne conditionnelle de $Y$ est correctement représentée par la forme linéaire spécifiée dans le modèle. Elle ne signifie pas nécessairement que toutes les relations observées sans conditionnement doivent apparaître comme des droites parfaites.
+
+## LMG
+
+Méthode d'importance relative attribuée à Lindeman, Merenda et Gold. Elle répartit le $R^2$ entre les prédicteurs en moyennant leurs contributions supplémentaires sur les différents ordres possibles d'entrée.
+
+## Modèle complet
+
+Modèle contenant simultanément tous les prédicteurs sélectionnés pour répondre à la question de recherche.
+
+## Modèle emboîté
+
+Modèle contenant tous les termes d'un modèle plus simple, augmentés d'au moins un prédicteur supplémentaire. La régression hiérarchique compare une suite de modèles emboîtés.
+
+## Multicolinéarité
+
+Terme généralement utilisé comme synonyme de colinéarité lorsque la dépendance concerne plusieurs prédicteurs.
+
+## Paramètre
+
+Quantité décrivant la population ou le mécanisme générateur, par exemple $\beta_j$. Dans les données simulées de **multreg**, certains paramètres sont connus parce qu'ils ont été fixés ou générés par l'application.
+
+## Prédicteur
+
+Variable $X_j$ utilisée pour expliquer ou prédire la variable dépendante $Y$. Le terme ne suppose pas à lui seul une relation causale.
+
+## Prédiction
+
+Utilisation du modèle pour produire une valeur estimée
+
+$$
+\hat Y
+$$
+
+à partir de valeurs données des prédicteurs.
+
+## Proportion de variance
+
+Dans les diagnostics de colinéarité, part de la variance estimée d'un coefficient associée à une dimension particulière de la structure des prédicteurs. Elle s'interprète conjointement avec les indices de conditionnement.
+
+## R² ajusté
+
+Version du $R^2$ qui tient compte du nombre de prédicteurs relativement à la taille de l'échantillon. Contrairement au $R^2$, il peut diminuer lorsqu'un prédicteur peu informatif est ajouté.
+
+## Régression hiérarchique
+
+Stratégie consistant à introduire les prédicteurs selon un ordre déterminé par la question de recherche ou la théorie afin d'évaluer l'information supplémentaire apportée à chaque étape.
+
+## Résidu
+
+Écart observé entre une valeur de $Y$ et sa valeur prédite :
+
+$$
+e_i=y_i-\hat y_i.
+$$
+
+Le résidu est une estimation observable de l'écart au modèle, à distinguer de l'erreur théorique de population.
+
+## Résidu studentisé
+
+Résidu exprimé relativement à une estimation de sa variabilité et ajusté pour tenir compte du levier de l'observation. Il facilite le repérage des réponses particulièrement mal prédites.
+
+## Sommes des carrés de Type I
+
+Sommes des carrés séquentielles. La contribution attribuée à un prédicteur dépend des variables déjà introduites dans le modèle et donc de leur ordre.
+
+## Suppression
+
+Situation dans laquelle l'introduction d'un autre prédicteur augmente la grandeur d'un coefficient ou révèle une relation conditionnelle qui était masquée dans l'association marginale.
+
+## Test de Breusch-Pagan
+
+Test utilisé pour détecter certaines formes d'hétéroscédasticité. Il complète l'inspection graphique des résidus.
+
+## Test F de changement
+
+Test évaluant si l'augmentation de $R^2$ entre deux modèles emboîtés est statistiquement détectable.
+
+## Test F global
+
+Test de l'hypothèse selon laquelle tous les coefficients de pente de population sont simultanément nuls :
+
+$$
+H_0:\beta_1=\cdots=\beta_p=0.
+$$
+
+## Test RESET de Ramsey
+
+Test de spécification permettant de détecter certaines formes de structure systématique non représentée par le modèle linéaire ajusté.
+
+## Test de Shapiro-Wilk
+
+Test de normalité utilisé dans **multreg** pour compléter l'examen graphique des résidus. Sa valeur de $p$ doit être interprétée avec le QQ plot et la taille de l'échantillon.
+
+## Tolérance
+
+Mesure de colinéarité définie par
+
+$$
+\text{Tolérance}_j=1-R_j^2=\frac{1}{VIF_j}.
+$$
+
+Une faible tolérance indique qu'une grande partie de la variance du prédicteur est expliquée par les autres prédicteurs.
+
+## Valeur aberrante
+
+Terme général désignant une observation inhabituelle. En régression, il est préférable de préciser la nature de l'atypicité : grand résidu, fort levier, forte influence ou grande distance multivariée.
+
+## Valeur propre
+
+Quantité décrivant la variance associée à une dimension de la structure des prédicteurs. De très petites valeurs propres peuvent signaler des dépendances linéaires presque exactes.
+
+## VIF — facteur d'inflation de variance
+
+Mesure de l'augmentation de la variance d'un coefficient attribuable à la dépendance du prédicteur avec les autres :
+
+$$
+VIF_j=\frac{1}{1-R_j^2}.
+$$
+
+Un VIF élevé signale une estimation moins précise du coefficient, mais aucun seuil ne doit être appliqué comme règle automatique de suppression.
+
+## Variance partagée
+
+Part de la variance expliquée de $Y$ qui peut être associée à plusieurs prédicteurs corrélés et ne peut donc pas être attribuée de façon unique à un seul d'entre eux.
+
+## Variance unique
+
+Part de la variance de $Y$ expliquée par un prédicteur au-delà de tous les autres prédicteurs du modèle. Elle est reliée au carré de la corrélation semi-partielle.
+
+## ΔR²
+
+Augmentation du coefficient de détermination entre deux modèles emboîtés :
+
+$$
+\Delta R^2=R^2_{\text{complet}}-R^2_{\text{réduit}}.
+$$
+
+Elle mesure l'information explicative supplémentaire apportée par le ou les prédicteurs ajoutés.

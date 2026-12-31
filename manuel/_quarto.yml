@@ -1,0 +1,84 @@
+project:
+  type: book
+  output-dir: _book
+
+book:
+  sidebar:
+    header: "[🖥️ Ouvrir l’application](https://shiny.dcstats.org/MultReg/){.lien-app target=\"_blank\" style=\"display: inline-block; font-size: 1.05rem; font-weight: 600; line-height: 1.4; padding: .45rem .8rem; border-radius: .4rem; background: #0a58ca; color: #fff; text-decoration: none;\"}"
+  title: "Régression linéaire multiple"
+  subtitle: "Analyse, interprétation et diagnostic avec multreg"
+  author: "Daniel Coulombe"
+  date: "2026"
+  downloads: [pdf, epub]
+#  cover-image: cover.png
+  chapters:
+    - index.qmd
+    - 01-fondements.qmd
+    - 02-donnees-simulation.qmd
+    - 03-modele-complet.qmd
+    - 04-contribution-predicteurs.qmd
+    - 05-regression-hierarchique.qmd
+    - 06-collinearite.qmd
+    - 07-postulats.qmd
+    - 08-influence-cas-multivaries.qmd
+    - 09-exemple-complet.qmd
+    - 10-guide-application.qmd
+    - glossaire.qmd
+    - references.qmd
+
+format:
+  html:
+    theme: default
+    toc: true
+    toc-depth: 3
+    toc-title: "Contenu"
+    number-sections: true
+    number-depth: 3
+    code-fold: true
+    code-summary: "📋 Voir le code"
+    fig-align: center
+    fig-width: 7
+    fig-height: 5
+    highlight-style: github
+    lang: fr
+    link-external-newwindow: true
+  pdf:
+    lang: fr
+    documentclass: scrbook
+    papersize: letter
+    include-before-body: cover.tex
+    include-in-header:
+      text: |
+        \usepackage{eso-pic}
+    geometry:
+      - top=25mm
+      - bottom=25mm
+      - left=28mm
+      - right=28mm
+    toc: true
+    number-sections: true
+    colorlinks: true
+    fig-align: center
+  epub:
+    toc: true
+    number-sections: true
+    cover-image: cover.png
+    fig-align: center
+    fig-width: 5
+    fig-height: 3.5
+
+bibliography: references.bib
+biblio-style: apa
+csl: https://www.zotero.org/styles/apa
+
+execute:
+  echo: true
+  warning: false
+  message: false
+  freeze: auto
+  cache: false 
+
+knitr:
+  opts_chunk:
+    comment: ""
+    collapse: false
